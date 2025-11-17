@@ -1,7 +1,6 @@
 // lib/screens/financial_screen.dart
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../core/app_colors.dart';
 import '../services/firebase_service.dart';
 
 class FinancialScreen extends StatefulWidget {
@@ -11,291 +10,351 @@ class FinancialScreen extends StatefulWidget {
   State<FinancialScreen> createState() => _FinancialScreenState();
 }
 
-class _FinancialScreenState extends State<FinancialScreen> {
-  // controller for the horizontal table scrollbar + scroller
+class _FinancialScreenState extends State<FinancialScreen>
+    with TickerProviderStateMixin {
   late final ScrollController _hScrollController;
+  AnimationController? _pulseController;
 
   @override
   void initState() {
     super.initState();
     _hScrollController = ScrollController();
+
+    // initialize pulse controller; keep it nullable to avoid late-init errors
+    _pulseController = AnimationController(
+      duration: const Duration(seconds: 3),
+      vsync: this,
+    )..repeat();
   }
 
   @override
   void dispose() {
     _hScrollController.dispose();
+    _pulseController?.dispose();
     super.dispose();
   }
 
-  // helper to format currency simple
-  String _fmt(double v) {
-    // keep two decimals; you can change formatting to locale if needed
-    return v.toStringAsFixed(2);
-  }
+  String _fmt(double v) => v.toStringAsFixed(0);
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final screenWidth = media.size.width;
-    final tableMinWidth = screenWidth < 720 ? 720.0 : screenWidth - 80;
-
     final firebase = FirebaseService();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6FBFF),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(icon: const Icon(Icons.arrow_back, color: Color(0xFF0F2540)), onPressed: () => Navigator.pop(context)),
-        centerTitle: true,
-        title: const Text(
-          'Financial Management &\nInterest Calculation',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF0F2540)),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.cyanAccent),
+          onPressed: () => Navigator.pop(context),
         ),
-        actions: [IconButton(icon: const Icon(Icons.more_vert, color: Color(0xFF0F2540)), onPressed: () {})],
+        title: ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            colors: [Colors.cyanAccent, Colors.purpleAccent, Colors.cyan],
+          ).createShader(bounds),
+          child: const Text(
+            'FINANCIAL OVERVIEW',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 8, fontSize: 18),
+          ),
+        ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: 8),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0B1020), Color(0xFF1A0B2E), Color(0xFF0F1C3A), Color(0xFF0D1B2A)],
+            stops: [0.0, 0.4, 0.7, 1.0],
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Interest Rate Card
+                _buildInterestRateCard(),
+                const SizedBox(height: 28),
 
-            // Current interest rate card (static label, editable action placeholder)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF4AA1FF), Color(0xFF7FB9FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), offset: const Offset(0, 12), blurRadius: 30)],
-              ),
-              child: Row(children: [
-                const Expanded(child: Text('Current Interest Rate', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.07), offset: Offset(0, 6), blurRadius: 12)],
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('2.5%', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    const SizedBox(width: 8),
-                    InkWell(onTap: () {}, child: const Icon(Icons.edit, size: 18, color: Colors.grey)),
-                  ]),
-                ),
-              ]),
+                // Interest Calculation Table
+                _buildHolographicTable(firebase),
+                const SizedBox(height: 32),
+
+                // Payments Monitoring Card
+                _buildPaymentsCard(),
+                const SizedBox(height: 40),
+
+                // Action Buttons
+                _buildActionButtons(),
+                const SizedBox(height: 32),
+
+                // Next Button
+                Center(child: _buildNextButton()),
+                const SizedBox(height: 40),
+              ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
 
-            const SizedBox(height: 18),
-
-            // Interest Calculation Overview - dynamic from Firestore
-            Container(
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), offset: const Offset(0, 12), blurRadius: 30)]),
-              clipBehavior: Clip.hardEdge,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: const BorderRadius.vertical(top: Radius.circular(14))),
-                  child: const Text('Interest Calculation Overview', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+  Widget _buildInterestRateCard() {
+    return AnimatedBuilder(
+      // use controller if available; otherwise fallback to a stopped animation
+      animation: _pulseController ?? kAlwaysDismissedAnimation,
+      builder: (context, child) {
+        // use controller value safely (0.0 if null)
+        final pulseValue = _pulseController?.value ?? 0.0;
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(32),
+            gradient: const LinearGradient(colors: [Color(0xFF00E5FF), Color(0xFF8A2BE2)]),
+            boxShadow: [
+              BoxShadow(color: Colors.cyanAccent.withOpacity(0.6 + 0.3 * pulseValue), blurRadius: 50, spreadRadius: 10),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text('CURRENT INTEREST RATE', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 2)),
+                    SizedBox(height: 8),
+                    Text('2.5%', style: TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.w900)),
+                    Text('/ month', style: TextStyle(color: Colors.white70, fontSize: 18)),
+                  ],
                 ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white)),
+                child: Row(
+                  children: const [
+                    Text('EDIT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    SizedBox(width: 8),
+                    Icon(Icons.edit_rounded, color: Colors.white),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
-                // Table area: use StreamBuilder to read vehicles
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: firebase.vehicles().orderBy('createdAt', descending: true).snapshots(),
-                    builder: (context, snapshot) {
-                      if (snapshot.hasError) {
-                        return Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Text('Error loading vehicles: ${snapshot.error}'),
-                        );
-                      }
+  Widget _buildHolographicTable(FirebaseService firebase) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        gradient: const LinearGradient(colors: [Color(0xFF0F1C2E), Color(0xFF1E2A38)]),
+        border: Border.all(color: Colors.cyan.withOpacity(0.5), width: 2),
+        boxShadow: [
+          BoxShadow(color: Colors.black87, offset: const Offset(12, 12), blurRadius: 32),
+          BoxShadow(color: Colors.cyan.withOpacity(0.4), blurRadius: 60),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('INTEREST CALCULATION OVERVIEW', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2)),
+          const SizedBox(height: 20),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: firebase.vehicles().orderBy('createdAt', descending: true).snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return const Text('Error loading data', style: TextStyle(color: Colors.redAccent));
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: Colors.cyanAccent));
 
-                      if (!snapshot.hasData) {
-                        return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
-                      }
+              final docs = snapshot.data!.docs;
+              if (docs.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Text('No vehicles added yet.\nAdd a vehicle to see live calculations.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 18)),
+                );
+              }
 
-                      final docs = snapshot.data!.docs;
+              return Scrollbar(
+                controller: _hScrollController,
+                thumbVisibility: true,
+                child: SingleChildScrollView(
+                  controller: _hScrollController,
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    headingRowHeight: 60,
+                    dataRowHeight: 70,
+                    headingTextStyle: const TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                    columns: const [
+                      DataColumn(label: Text('VEHICLE')),
+                      DataColumn(label: Text('PURCHASE')),
+                      DataColumn(label: Text('REFURB')),
+                      DataColumn(label: Text('INTEREST')),
+                      DataColumn(label: Text('TOTAL')),
+                    ],
+                    rows: docs.map((doc) {
+                      final data = doc.data();
+                      final name = (data['vehicleName'] ?? 'Unknown') as String;
 
-                      if (docs.isEmpty) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16.0),
-                          child: Text('No vehicles found. Add a vehicle to see calculations.'),
-                        );
-                      }
+                      final purchaseAmount = (data['purchaseAmount'] as num?)?.toDouble() ?? 0.0;
+                      final refurbAmount = (data['refurbishmentAmount'] as num?)?.toDouble() ?? 0.0;
 
-                      // Build table rows dynamically
-                      final rows = <TableRow>[];
+                      DateTime purchaseDate = DateTime.now();
+                      final ts = data['purchaseDate'];
+                      if (ts is Timestamp) purchaseDate = ts.toDate();
+                      else if (ts is DateTime) purchaseDate = ts;
 
-                      // header row
-                      rows.add(const TableRow(children: [
-                        Padding(padding: EdgeInsets.all(10), child: Text('Vehicle', style: TextStyle(fontWeight: FontWeight.w700))),
-                        Padding(padding: EdgeInsets.all(10), child: Text('Name', style: TextStyle(fontWeight: FontWeight.w700))),
-                        Padding(padding: EdgeInsets.all(10), child: Text('Purchase Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                        Padding(padding: EdgeInsets.all(10), child: Text('Refurb. Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                        Padding(padding: EdgeInsets.all(10), child: Text('Interest Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                        Padding(padding: EdgeInsets.all(10), child: Text('Total Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                      ]));
+                      final days = DateTime.now().difference(purchaseDate).inDays;
+                      final interest = (purchaseAmount + refurbAmount) * 0.025 * (days > 0 ? days / 30.0 : 0);
+                      final total = purchaseAmount + refurbAmount + interest;
 
-                      // iterate documents
-                      for (final doc in docs) {
-                        final data = doc.data();
-
-                        final name = (data['vehicleName'] ?? '') as String;
-                        final purchaseRaw = data['purchaseAmount'];
-                        final refurbRaw = data['refurbishmentAmount'];
-                        final purchaseAmount = (purchaseRaw is num) ? purchaseRaw.toDouble() : double.tryParse('$purchaseRaw') ?? 0.0;
-                        final refurbAmount = (refurbRaw is num) ? refurbRaw.toDouble() : double.tryParse('$refurbRaw') ?? 0.0;
-
-                        DateTime purchaseDate;
-                        final purchaseTs = data['purchaseDate'];
-                        if (purchaseTs is Timestamp) {
-                          purchaseDate = purchaseTs.toDate();
-                        } else if (purchaseTs is DateTime) {
-                          purchaseDate = purchaseTs;
-                        } else {
-                          purchaseDate = DateTime.now();
-                        }
-
-                        // days elapsed since purchase
-                        final now = DateTime.now();
-                        final days = now.difference(purchaseDate).inDays;
-                        final effectiveDays = days > 0 ? days.toDouble() : 0.0;
-
-                        // monthly interest rate 2.5% -> 0.025
-                        const monthlyRate = 0.025;
-                        final principal = purchaseAmount + refurbAmount;
-                        final interestAmount = principal * monthlyRate * (effectiveDays / 30.0);
-                        final totalAmount = principal + interestAmount;
-
-                        rows.add(TableRow(children: [
-                          Padding(padding: const EdgeInsets.all(10), child: Text(name.isNotEmpty ? name : '(no name)')),
-                          Padding(padding: const EdgeInsets.all(10), child: Text(name.isNotEmpty ? name : '(no name)')), // you can replace second column with other label if needed
-                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(purchaseAmount)}')),
-                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(refurbAmount)}')),
-                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(interestAmount)}')),
-                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(totalAmount)}')),
-                        ]));
-                      }
-
-                      return Scrollbar(
-                        controller: _hScrollController, // fixes the thumbVisibility assertion
-                        thumbVisibility: true,
-                        child: SingleChildScrollView(
-                          controller: _hScrollController,
-                          scrollDirection: Axis.horizontal,
-                          child: Container(
-                            constraints: BoxConstraints(minWidth: tableMinWidth),
-                            child: Table(
-                              columnWidths: const {
-                                0: FixedColumnWidth(140),
-                                1: FixedColumnWidth(180),
-                                2: FixedColumnWidth(140),
-                                3: FixedColumnWidth(140),
-                                4: FixedColumnWidth(140),
-                                5: FixedColumnWidth(160),
-                              },
-                              border: TableBorder(horizontalInside: BorderSide(color: Colors.grey.shade200, width: 1)),
-                              children: rows,
-                            ),
-                          ),
-                        ),
+                      return DataRow(
+                        cells: [
+                          DataCell(Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+                          DataCell(Text('₹${_fmt(purchaseAmount)}', style: const TextStyle(color: Colors.cyanAccent))),
+                          DataCell(Text('₹${_fmt(refurbAmount)}', style: const TextStyle(color: Colors.purpleAccent))),
+                          DataCell(Text('₹${_fmt(interest)}', style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.w800))),
+                          DataCell(Text('₹${_fmt(total)}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+                        ],
                       );
-                    },
+                    }).toList(),
                   ),
                 ),
-              ]),
-            ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
-            const SizedBox(height: 18),
+  Widget _buildPaymentsCard() {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        color: Colors.white.withOpacity(0.07),
+        border: Border.all(color: Colors.white24),
+        boxShadow: [BoxShadow(color: Colors.black87, offset: const Offset(8, 8), blurRadius: 20)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const [
+          Text('PAYMENT TRANSACTIONS MONITORING', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2)),
+          SizedBox(height: 20),
+          Text('• Payments to Sellers / Vendors', style: TextStyle(color: Colors.white60, fontSize: 16)),
+          SizedBox(height: 12),
+          Text('• Payments from Buyers', style: TextStyle(color: Colors.white60, fontSize: 16)),
+          SizedBox(height: 12),
+          Text('• Pending Payment Alerts', style: TextStyle(color: Colors.white60, fontSize: 16)),
+          SizedBox(height: 12),
+          Text('• View / Edit / Delete Transactions', style: TextStyle(color: Colors.white60, fontSize: 16)),
+        ],
+      ),
+    );
+  }
 
-            // Payments card (unchanged)
-            Container(
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), offset: const Offset(0, 12), blurRadius: 30)]),
-              clipBehavior: Clip.hardEdge,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: const BorderRadius.vertical(top: Radius.circular(14))),
-                  child: const Text('Payment Transactions Monitoring', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(14.0),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-                    SizedBox(height: 6),
-                    Text('• Payments to Sellers/Vendors'),
-                    SizedBox(height: 8),
-                    Text('• Payments from Buyers'),
-                    SizedBox(height: 8),
-                    Text('• Pending Payment Alerts'),
-                    SizedBox(height: 8),
-                    Text('• View / Edit / Delete'),
-                  ]),
-                ),
-              ]),
-            ),
+  Widget _buildActionButtons() {
+    return Row(
+      children: [
+        // Expanded(
+        //   child: AnimatedScaleButton(
+        //     onTap: () {},
+        //     child: Container(
+        //       height: 70,
+        //       decoration: BoxDecoration(
+        //         color: Colors.white.withOpacity(0.1),
+        //         borderRadius: BorderRadius.circular(30),
+        //         border: Border.all(color: Colors.white38),
+        //         boxShadow: [BoxShadow(color: Colors.cyan.withOpacity(0.4), blurRadius: 20)],
+        //       ),
+        //       // child: Row(
+        //       //   mainAxisAlignment: MainAxisAlignment.center,
+        //       //   children: const [
+        //       //     Icon(Icons.download_rounded, color: Colors.cyanAccent),
+        //       //     SizedBox(width: 12),
+        //       //     Text('EXPORT DATA', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+        //       //   ],
+        //       // ),
+        //     ),
+        //   ),
+        // ),
+        const SizedBox(width: 16),
+        // Expanded(
+        //   child: AnimatedScaleButton(
+        //     onTap: () {},
+        //     child: Container(
+        //       height: 70,
+        //       decoration: BoxDecoration(
+        //         color: Colors.white.withOpacity(0.1),
+        //         borderRadius: BorderRadius.circular(30),
+        //         border: Border.all(color: Colors.white38),
+        //         boxShadow: [BoxShadow(color: Colors.purpleAccent.withOpacity(0.4), blurRadius: 20)],
+        //       ),
+        //       // child: Row(
+        //       //   mainAxisAlignment: MainAxisAlignment.center,
+        //       //   children: const [
+        //       //     Icon(Icons.insert_drive_file_rounded, color: Colors.purpleAccent),
+        //       //     SizedBox(width: 12),
+        //       //     Text('GENERATE REPORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+        //       //   ],
+        //       // ),
+        //     ),
+        //   ),
+        // ),
+      ],
+    );
+  }
 
-            const SizedBox(height: 22),
-
-            Row(children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.download_rounded),
-                  label: const Padding(padding: EdgeInsets.symmetric(vertical: 10.0), child: Text('Export', style: TextStyle(fontWeight: FontWeight.w600))),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.primary,
-                    elevation: 8,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    shadowColor: AppColors.primary.withOpacity(0.18),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.insert_drive_file),
-                  label: const Padding(padding: EdgeInsets.symmetric(vertical: 10.0), child: Text('Report', style: TextStyle(fontWeight: FontWeight.w600))),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.primary,
-                    elevation: 8,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    shadowColor: AppColors.primary.withOpacity(0.18),
-                  ),
-                ),
-              ),
-            ]),
-
-            const SizedBox(height: 22),
-
-            Center(
-              child: SizedBox(
-                width: media.size.width * 0.72,
-                height: 64,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pushNamed(context, '/next'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 22,
-                    shadowColor: AppColors.primary.withOpacity(0.4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(36)),
-                    textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                  ),
-                  child: const Text('Next'),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 26),
-          ]),
+  Widget _buildNextButton() {
+    return AnimatedScaleButton(
+      onTap: () => Navigator.pushNamed(context, '/next'),
+      child: AnimatedScaleButton(
+        onTap: () => Navigator.pushNamed(context, '/next'),
+        child: Container(
+          height: 80,
+          width: 280,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF00E5FF), Color(0xFF8A2BE2)]),
+            borderRadius: BorderRadius.circular(40),
+            boxShadow: [BoxShadow(color: Colors.cyanAccent.withOpacity(0.8), blurRadius: 40, spreadRadius: 10)],
+          ),
+          child: const Center(
+            child: Text('NEXT', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 4)),
+          ),
         ),
       ),
+    );
+  }
+}
+
+// Reusable animated button (same as all your screens)
+class AnimatedScaleButton extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+  const AnimatedScaleButton({super.key, this.onTap, required this.child});
+
+  @override
+  State<AnimatedScaleButton> createState() => _AnimatedScaleButtonState();
+}
+
+class _AnimatedScaleButtonState extends State<AnimatedScaleButton> {
+  double _scale = 1.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _scale = 0.94),
+      onTapUp: (_) {
+        setState(() => _scale = 1.0);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => setState(() => _scale = 1.0),
+      child: Transform.scale(scale: _scale, child: widget.child),
     );
   }
 }

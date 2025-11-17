@@ -1,208 +1,262 @@
 // lib/auth/sign_in_screen.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
-import '../common/custom_textfield.dart';
-import '../common/custom_button.dart';
-import 'auth_controller.dart';
 
-/// SignInScreen: keeps existing auth logic, replaces UI to match the
-/// light rounded-card design (the first reference image).
 class SignInScreen extends StatefulWidget {
-  final AuthController controller;
-  const SignInScreen({required this.controller, super.key});
+  const SignInScreen({super.key});
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
 }
 
-class _SignInScreenState extends State<SignInScreen> {
+class _SignInScreenState extends State<SignInScreen>
+    with TickerProviderStateMixin {
   final TextEditingController emailC = TextEditingController();
   final TextEditingController passC = TextEditingController();
   bool _loading = false;
 
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
+    _fade = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.7, curve: Curves.easeOut)),
+    );
+    _slide = Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+    _controller.forward();
+  }
+
   @override
   void dispose() {
+    _controller.dispose();
     emailC.dispose();
     passC.dispose();
     super.dispose();
   }
 
-  Future<void> _doLogin() async {
+  Future<void> _login() async {
     final email = emailC.text.trim();
-    final pass = passC.text.trim();
-    if (email.isEmpty || pass.isEmpty) {
+    final password = passC.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter email & password')),
+        const SnackBar(content: Text("Please fill all fields")),
       );
       return;
     }
 
     setState(() => _loading = true);
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: pass);
+      await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: password);
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) throw Exception('Login failed.');
-      if (user.email?.toLowerCase() == 'admin@gmail.com') {
-        Navigator.pushReplacementNamed(context, '/admin');
+      if (user?.email?.toLowerCase() == 'admin@gmail.com') {
+        if (mounted) Navigator.pushReplacementNamed(context, '/admin');
       } else {
         await FirebaseAuth.instance.signOut();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Only admin can log in.')),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Only admin can login")),
+          );
+        }
       }
     } on FirebaseAuthException catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Login error: ${e.message ?? e.code}')),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Login error: ${e.toString()}')),
+        SnackBar(content: Text(e.message ?? "Login failed")),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _onCreateAccount() {
-    // Keep placeholder behaviour consistent with project
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create account tapped')));
-  }
-
   @override
   Widget build(BuildContext context) {
-    // Full-screen gradient background so the centered rounded card looks like the reference artboard.
     return Scaffold(
-      // no AppBar here — the reference UI is a centered card with large logo
-      backgroundColor: AppColors.bgTop,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppColors.bgTop, AppColors.bgBottom],
-          ),
-        ),
+      backgroundColor: const Color(0xFF0A1E2B),
+      resizeToAvoidBottomInset: true,
+      body: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return Opacity(
+            opacity: _fade.value,
+            child: Transform.translate(
+              offset: _slide.value * 100,
+              child: child,
+            ),
+          );
+        },
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(36),
-                    boxShadow: [
-                      // soft large shadow under the card
-                      BoxShadow(color: Colors.black.withOpacity(0.06), offset: const Offset(0, 26), blurRadius: 60),
-                      // subtle highlight on top-left for soft form factor
-                      BoxShadow(color: Colors.white.withOpacity(0.9), offset: const Offset(-14, -10), blurRadius: 34),
-                    ],
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Full Visible Logo
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.cyan.withOpacity(0.4),
+                          blurRadius: 40,
+                          spreadRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(32),
+                      child: Image.asset(
+                        'assets/akshaya_cars.jpg',
+                        width: 180,
+                        height: 180,
+                        fit: BoxFit.contain, // This ensures full logo is visible
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 36),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Big top logo centered (matches first image)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 6, bottom: 18),
-                          child: Image.asset(
-                            'assets/akshaya_cars.jpg',
-                            width: 220,
-                            height: 90,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) {
-                              // fallback to icon + text if asset is missing
-                              return Column(
-                                children: [
-                                  Icon(Icons.directions_car, size: 72, color: AppColors.primary),
-                                  const SizedBox(height: 6),
-                                  Text('AKSHAYA CARS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26, color: Colors.black87)),
-                                ],
-                              );
-                            },
+
+                  const SizedBox(height: 30),
+
+                  // Glowing Company Name
+                  ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Colors.cyan, Colors.cyanAccent, Colors.white],
+                    ).createShader(bounds),
+                    child: const Text(
+                      "AKSHAYA VINTAGE PVT LTD",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                        color: Colors.white,
+                        shadows: [
+                          Shadow(color: Colors.cyan, blurRadius: 20),
+                          Shadow(color: Colors.cyanAccent, blurRadius: 40),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 60),
+
+                  // Email Field
+                  TextField(
+                    controller: emailC,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: "User ID (email)",
+                      hintStyle: const TextStyle(color: Colors.white54),
+                      prefixIcon: const Icon(Icons.person_outline, color: Colors.cyan),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.1),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.3)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: const BorderSide(color: Colors.cyan, width: 2),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Password Field
+                  TextField(
+                    controller: passC,
+                    obscureText: true,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: "Password",
+                      hintStyle: const TextStyle(color: Colors.white54),
+                      prefixIcon: const Icon(Icons.lock_outline, color: Colors.cyan),
+                      suffixIcon: const Icon(Icons.visibility_off, color: Colors.white54),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.1),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.3)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: const BorderSide(color: Colors.cyan, width: 2),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  // Glowing LOGIN Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 60,
+                    child: _loading
+                        ? const Center(child: CircularProgressIndicator(color: Colors.cyan))
+                        : ElevatedButton(
+                      onPressed: _login,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        elevation: 0,
+                        shadowColor: Colors.cyan.withOpacity(0.8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                      ),
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF00D4FF), Color(0xFF6A00FF)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.cyan.withOpacity(0.6),
+                              blurRadius: 30,
+                              spreadRadius: 5,
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Text(
+                            "LOGIN",
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                              letterSpacing: 3,
+                            ),
                           ),
                         ),
                       ),
-
-                      const SizedBox(height: 8),
-
-                      // Input section: uses a slightly raised white panel with large rounded fields
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: [
-                            // subtle inner shadow like the reference inset
-                            BoxShadow(color: Colors.black.withOpacity(0.03), offset: const Offset(0, 10), blurRadius: 24),
-                          ],
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // User ID label + field
-                            Text('User ID', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: Colors.grey[800])),
-                            const SizedBox(height: 10),
-                            CustomTextField(
-                              hint: 'User ID (email)',
-                              controller: emailC,
-                              prefix: const Icon(Icons.person, color: Color(0xFF2B78F6)),
-                            ),
-                            const SizedBox(height: 18),
-
-                            // Password label + field
-                            Text('Password', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: Colors.grey[800])),
-                            const SizedBox(height: 10),
-                            Stack(
-                              alignment: Alignment.centerRight,
-                              children: [
-                                CustomTextField(
-                                  hint: 'Password',
-                                  controller: passC,
-                                  obscure: true,
-                                  prefix: const Icon(Icons.lock, color: Color(0xFF2B78F6)),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 14),
-                                  child: Icon(Icons.remove_red_eye, color: Colors.grey[350], size: 22),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 28),
-
-                      // Large rounded gradient LOGIN button — tall pill, centered
-                      SizedBox(
-                        height: 64,
-                        child: _loading
-                            ? const Center(child: CircularProgressIndicator())
-                            : CustomButton(
-                          label: 'LOGIN',
-                          onPressed: _doLogin,
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // Create account text (subtle)
-                      Center(
-                        child: TextButton(
-                          onPressed: _onCreateAccount,
-                          style: TextButton.styleFrom(foregroundColor: Colors.grey[600]),
-                          child: const Text('Create an account', style: TextStyle(fontSize: 14)),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+
+                  const SizedBox(height: 30),
+
+                  // TextButton(
+                  //   onPressed: () {},
+                  //   child: const Text(
+                  //     "Create an account",
+                  //     style: TextStyle(color: Colors.cyan, fontWeight: FontWeight.w600),
+                  //   ),
+                  // ),
+                ],
               ),
             ),
           ),

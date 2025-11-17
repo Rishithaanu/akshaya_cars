@@ -1,6 +1,6 @@
+// lib/screens/vehicle_overview_screen.dart
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../core/app_colors.dart';
 import '../services/firebase_service.dart';
 
 class VehicleOverviewScreen extends StatefulWidget {
@@ -24,10 +24,7 @@ class _VehicleOverviewScreenState extends State<VehicleOverviewScreen> {
         vehicleId = args['id'] as String;
         _loadVehicle();
       } else {
-        // no id passed — stop loading and show defaults
-        setState(() {
-          loading = false;
-        });
+        setState(() => loading = false);
       }
     }
   }
@@ -43,9 +40,7 @@ class _VehicleOverviewScreenState extends State<VehicleOverviewScreen> {
           loading = false;
         });
       } else {
-        setState(() {
-          loading = false;
-        });
+        setState(() => loading = false);
       }
     } catch (e) {
       setState(() => loading = false);
@@ -54,58 +49,56 @@ class _VehicleOverviewScreenState extends State<VehicleOverviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // safe top offset to push content below status bar + appbar when needed
-    final double topOffset = MediaQuery.of(context).padding.top + kToolbarHeight;
-
     return Scaffold(
-      // paint the body behind the app bar so the gradient reaches the status bar
       extendBodyBehindAppBar: true,
-      // keep scaffold background transparent so our gradient is visible
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0F2540)),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.cyanAccent),
           onPressed: () => Navigator.pop(context),
         ),
-        centerTitle: true,
-        title: const Text(
-          'Vehicle Overview',
-          style: TextStyle(color: Color(0xFF0F2540), fontWeight: FontWeight.w700),
-        ),
-      ),
-
-      // Use a full-height container so gradient fills area including behind appbar
-      body: Container(
-        height: double.infinity,
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFF6FBFF), Color(0xFFEDF6FB)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+        title: ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(colors: [Colors.cyan, Colors.purpleAccent]).createShader(bounds),
+          child: const Text(
+            'VEHICLE OVERVIEW',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 6, fontSize: 20, color: Colors.white),
           ),
         ),
-
-        // SafeArea top: false because we're intentionally drawing behind the app bar.
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0B1020), Color(0xFF1A0B2E), Color(0xFF0F1C3A), Color(0xFF0D1B2A)],
+            stops: [0.0, 0.4, 0.7, 1.0],
+          ),
+        ),
         child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            // push content down so it doesn't sit under the AppBar/status bar
-            padding: EdgeInsets.only(left: 18, right: 18, top: topOffset, bottom: 18),
-            child: loading
-                ? const Center(child: SizedBox(height: 200, child: CircularProgressIndicator()))
-                : _buildContent(),
+          child: loading
+              ? const Center(child: CircularProgressIndicator(color: Colors.cyanAccent))
+              : SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildPurchaseDate(),
+                const SizedBox(height: 28),
+                _buildMainCard(),
+                const SizedBox(height: 32),
+                _buildActionButtons(),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildContent() {
+  Widget _buildPurchaseDate() {
     final purchaseTs = vehicle?['purchaseDate'];
-    String purchasedOn = '';
+    String purchasedOn = 'Purchase date not available';
     if (purchaseTs is Timestamp) {
       final d = purchaseTs.toDate();
       purchasedOn = "${_monthName(d.month)} ${d.day}, ${d.year}";
@@ -114,184 +107,191 @@ class _VehicleOverviewScreenState extends State<VehicleOverviewScreen> {
       purchasedOn = "${_monthName(d.month)} ${d.day}, ${d.year}";
     }
 
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        'Purchased on $purchasedOn',
+        style: const TextStyle(fontSize: 18, color: Colors.white70, fontWeight: FontWeight.w600, letterSpacing: 0.5),
+      ),
+    );
+  }
+
+  Widget _buildMainCard() {
     final purchaseAmount = (vehicle?['purchaseAmount'] ?? 0).toDouble();
     final refurbAmount = (vehicle?['refurbishmentAmount'] ?? 0).toDouble();
     final interestAmount = (vehicle?['interestAmount'] ?? 0).toDouble();
     final totalAmount = (vehicle?['totalAmount'] ?? 0).toDouble();
     final isActive = (vehicle?['isActive'] ?? true) as bool;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 6),
-
-        Padding(
-          padding: const EdgeInsets.only(left: 6, bottom: 12),
-          child: Text(
-            purchasedOn.isNotEmpty ? 'Purchased on $purchasedOn' : 'Purchase date not available',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: Color(0xFF1E3649)),
-          ),
-        ),
-
-        // Main rounded card (matching second image)
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.06), offset: const Offset(0, 14), blurRadius: 30),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Inner rounded box for interest rate (white with subtle border)
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE9EEF3)),
-                    boxShadow: const [],
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        gradient: const LinearGradient(colors: [Color(0xFF0F1C2E), Color(0xFF1E2A38)]),
+        border: Border.all(color: Colors.cyan.withOpacity(0.5), width: 1.8),
+        boxShadow: [
+          BoxShadow(color: Colors.black87, offset: const Offset(10, 10), blurRadius: 28),
+          BoxShadow(color: Colors.cyan.withOpacity(0.35), blurRadius: 45, spreadRadius: 4),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            // Interest Rate Box
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                color: Colors.white.withOpacity(0.07),
+                border: Border.all(color: Colors.cyanAccent.withOpacity(0.6)),
+                boxShadow: [BoxShadow(color: Colors.cyanAccent.withOpacity(0.3), blurRadius: 20)],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text('Current Interest Rate', style: TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
+                        SizedBox(height: 8),
+                        Text('2.5% / month', style: TextStyle(color: Colors.cyanAccent, fontSize: 28, fontWeight: FontWeight.w900)),
+                      ],
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  child: Row(
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(color: Colors.cyanAccent.withOpacity(0.2), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.cyanAccent)),
+                    child: const Text('EDIT', style: TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+            const Divider(color: Colors.white24),
+
+            _amountRow('Purchase Amount', '₹${purchaseAmount.toStringAsFixed(0)}'),
+            _amountRow('Refurbishment Amount', '₹${refurbAmount.toStringAsFixed(0)}'),
+            _amountRow('Interest Amount', '₹${interestAmount.toStringAsFixed(0)}'),
+
+            const SizedBox(height: 20),
+            const Divider(color: Colors.white24),
+
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // left: label + big rate
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text('Current Interest Rate', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Color(0xFF16222E))),
-                            SizedBox(height: 8),
-                            Text('2.5% / month', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0F2540))),
-                          ],
-                        ),
-                      ),
-
-                      // right: EDIT pill
-                      Container(
-                        margin: const EdgeInsets.only(left: 12),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF2F4F7),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text('EDIT', style: TextStyle(color: Color(0xFF606875), fontWeight: FontWeight.w600)),
-                      ),
+                      const Text('Total Amount', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      Text('₹${totalAmount.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900)),
                     ],
                   ),
                 ),
-
-                const SizedBox(height: 16),
-                const Divider(height: 1, color: Color(0xFFE6E9EE)),
-                const SizedBox(height: 12),
-
-                // value rows
-                _rowItem('Purchase Amount', '₹${purchaseAmount.toStringAsFixed(2)}'),
-                const SizedBox(height: 8),
-                _rowItem('Refurbishment Amount', '₹${refurbAmount.toStringAsFixed(2)}'),
-                const SizedBox(height: 8),
-                _rowItem('Interest Amount', '₹${interestAmount.toStringAsFixed(2)}'),
-                const SizedBox(height: 12),
-                const Divider(height: 1, color: Color(0xFFE6E9EE)),
-                const SizedBox(height: 12),
-
-                // total + active badge
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(child: _totalItem('Total Amount', '₹${totalAmount.toStringAsFixed(2)}')),
-                    const SizedBox(width: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isActive ? const Color(0xFFDFF6E8) : const Color(0xFFFFF2F2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(isActive ? 'Active' : 'Inactive', style: TextStyle(color: isActive ? const Color(0xFF1F7A4D) : const Color(0xFFB84A4A), fontWeight: FontWeight.w600)),
-                    )
-                  ],
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: isActive ? Colors.greenAccent.withOpacity(0.25) : Colors.redAccent.withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: isActive ? Colors.greenAccent : Colors.redAccent),
+                  ),
+                  child: Text(
+                    isActive ? 'ACTIVE' : 'INACTIVE',
+                    style: TextStyle(color: isActive ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                  ),
                 ),
               ],
             ),
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        // Buttons row: Payments (outlined) + Add Vehicle (gradient pill)
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () {},
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFE6E9EE)),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                child: const Text('PAYMENTS', style: TextStyle(color: Color(0xFF16222E), fontWeight: FontWeight.w700)),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SizedBox(
-                height: 56,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF5D6CFF), Color(0xFF6BD6FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [BoxShadow(color: const Color(0xFF5D6CFF).withOpacity(0.22), blurRadius: 18, offset: const Offset(0, 10))],
-                  ),
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/add_vehicle');
-                    },
-                    style: ElevatedButton.styleFrom(
-                      elevation: 0,
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text('ADD VEHICLE', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
-                  ),
-                ),
-              ),
-            )
           ],
         ),
-
-        const SizedBox(height: 24),
-      ],
+      ),
     );
   }
 
-  // small helper for the rows
-  Widget _rowItem(String label, String value) {
+  Widget _amountRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.white60, fontSize: 16, fontWeight: FontWeight.w600)),
+          Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButtons() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 15, color: Color(0xFF2B3A45), fontWeight: FontWeight.w500)),
-        Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF111827))),
+        Expanded(
+          child: AnimatedScaleButton(
+            onTap: () {
+              // Navigate to payments
+            },
+            child: Container(
+              height: 66,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Colors.white38),
+                boxShadow: [BoxShadow(color: Colors.black87, offset: const Offset(6, 6), blurRadius: 16)],
+              ),
+              child: const Center(child: Text('PAYMENTS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17, letterSpacing: 2))),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: AnimatedScaleButton(
+            onTap: () => Navigator.pushNamed(context, '/add_vehicle'),
+            child: Container(
+              height: 66,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF00E5FF), Color(0xFF8A2BE2)]),
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [BoxShadow(color: Colors.cyan.withOpacity(0.7), blurRadius: 30, spreadRadius: 5)],
+              ),
+              child: const Center(child: Text('ADD VEHICLE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17, letterSpacing: 2))),
+            ),
+          ),
+        ),
       ],
     );
-  }
-
-  Widget _totalItem(String label, String value) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 15, color: Color(0xFF2B3A45), fontWeight: FontWeight.w700)),
-      const SizedBox(height: 6),
-      Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF111827))),
-    ]);
   }
 
   String _monthName(int month) {
-    const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return names[month - 1];
+  }
+}
+
+// Reusable animated button (same as your other screens)
+class AnimatedScaleButton extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+  const AnimatedScaleButton({super.key, this.onTap, required this.child});
+
+  @override
+  State<AnimatedScaleButton> createState() => _AnimatedScaleButtonState();
+}
+
+class _AnimatedScaleButtonState extends State<AnimatedScaleButton> {
+  double _scale = 1.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _scale = 0.95),
+      onTapUp: (_) {
+        setState(() => _scale = 1.0);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => setState(() => _scale = 1.0),
+      child: Transform.scale(scale: _scale, child: widget.child),
+    );
   }
 }

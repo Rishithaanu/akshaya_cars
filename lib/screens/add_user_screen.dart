@@ -1,9 +1,6 @@
 // lib/screens/add_user_screen.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
-import '../common/custom_textfield.dart';
-import '../common/custom_button.dart';
 import '../services/firebase_service.dart';
 
 class AddUserScreen extends StatefulWidget {
@@ -24,7 +21,7 @@ class _AddUserScreenState extends State<AddUserScreen> with SingleTickerProvider
   final List<String> roles = ['Driver', 'Manager', 'HR', 'Sales'];
   final Set<String> selectedRoles = {};
 
-  AnimationController? _btnAnim;
+  late final AnimationController _btnAnim;
 
   @override
   void initState() {
@@ -48,7 +45,7 @@ class _AddUserScreenState extends State<AddUserScreen> with SingleTickerProvider
     emailC.dispose();
     phoneC.dispose();
     passC.dispose();
-    _btnAnim?.dispose();
+    _btnAnim.dispose();
     super.dispose();
   }
 
@@ -73,16 +70,14 @@ class _AddUserScreenState extends State<AddUserScreen> with SingleTickerProvider
       return;
     }
 
-    // show progress
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => const Center(child: CircularProgressIndicator(color: Colors.cyanAccent)),
     );
 
     try {
       final firebase = FirebaseService();
-
       await firebase.users().add({
         'name': name,
         'email': email,
@@ -90,219 +85,289 @@ class _AddUserScreenState extends State<AddUserScreen> with SingleTickerProvider
         'roles': rolesList,
         'isActive': isActive,
         'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': 'admin', // replace with auth uid if you have it
+        'createdBy': 'admin',
       });
 
-      Navigator.of(context).pop(); // close progress
-
+      if (!mounted) return;
+      Navigator.pop(context); // close dialog
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('User added successfully')));
-      Navigator.of(context).pop(); // go back to users list
+      Navigator.pop(context);
     } catch (e) {
-      Navigator.of(context).pop(); // close progress
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to add user: $e')));
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final radius = 16.0;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(icon: const Icon(Icons.arrow_back, color: Colors.black87), onPressed: () => Navigator.pop(context)),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.cyanAccent),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(colors: [Colors.cyan, Colors.purpleAccent]).createShader(bounds),
+          child: const Text(
+            'ADD USER',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 6, fontSize: 22, color: Colors.white),
+          ),
+        ),
       ),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF8FBFF), Color(0xFFF2F6FB)]),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0B1020), Color(0xFF1A0B2E), Color(0xFF0F1C3A), Color(0xFF0D1B2A)],
+            stops: [0.0, 0.4, 0.7, 1.0],
+          ),
         ),
-        child: Column(
-          children: [
-            const SizedBox(height: 56),
-            Container(
-              decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.blue.shade50.withOpacity(0.9), blurRadius: 20, spreadRadius: 6)]),
-              child: const CircleAvatar(radius: 52, backgroundColor: Color(0xFFDFF3FF), child: Icon(Icons.person, size: 56, color: Color(0xFF2B78F6))),
-            ),
-            const SizedBox(height: 14),
-            const Text('Add User', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: Colors.black87)),
-            const SizedBox(height: 18),
-            Expanded(
-              child: Container(
-                width: double.infinity,
+        child: SafeArea(
+          child: Column(
+            children: [
+              const SizedBox(height: 20),
+              // Avatar
+              Container(
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.only(topLeft: Radius.circular(radius), topRight: Radius.circular(radius)),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 18, offset: const Offset(0, -6))],
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(colors: [Colors.cyanAccent, Colors.purpleAccent]),
+                  boxShadow: [BoxShadow(color: Colors.cyan.withOpacity(0.6), blurRadius: 30, spreadRadius: 6)],
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                child: SingleChildScrollView(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const SizedBox(height: 6),
-                    const Text('Full Name', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                    const SizedBox(height: 8),
-                    _beautifulField(controller: nameC, hint: 'Full Name'),
-                    const SizedBox(height: 14),
-                    const Text('Email', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                    const SizedBox(height: 8),
-                    _beautifulField(controller: emailC, hint: 'Email', hasError: emailHasError, errorText: emailErrorText, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.next),
-                    const SizedBox(height: 14),
-                    const Text('Phone', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                    const SizedBox(height: 8),
-                    _beautifulField(controller: phoneC, hint: 'Phone', prefix: const Icon(Icons.phone, size: 18, color: Colors.black54), keyboardType: TextInputType.phone),
-                    const SizedBox(height: 14),
-                    const Text('Password', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                    const SizedBox(height: 8),
-                    _beautifulField(controller: passC, hint: 'Password', obscureText: true, prefix: const Icon(Icons.lock_outline, size: 18, color: Colors.black54)),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 12, runSpacing: 8, children: roles.map((r) => _selectableChip(r)).toList()),
-                    const SizedBox(height: 20),
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      const Text('Status', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      Transform.scale(scale: 1.15, child: Switch(value: isActive, onChanged: (v) => setState(() => isActive = v))),
-                    ]),
-                    const SizedBox(height: 18),
-                    Row(children: [
-                      Expanded(
-                        flex: 2,
-                        child: GestureDetector(
-                          onTapDown: (_) => _btnAnim?.forward(),
-                          onTapUp: (_) => _btnAnim?.reverse(),
-                          onTapCancel: () => _btnAnim?.reverse(),
-                          onTap: _onSave,
-                          child: _btnAnim == null
-                              ? Container(
-                            height: 56,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(colors: [Color(0xFF6D4CFF), Color(0xFF6DD8FF)]),
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [BoxShadow(color: const Color(0xFF6D4CFF).withOpacity(0.18), blurRadius: 18, offset: const Offset(0, 8))],
-                            ),
-                            alignment: Alignment.center,
-                            child: const Text('Save', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                          )
-                              : AnimatedBuilder(
-                            animation: _btnAnim!,
-                            builder: (context, child) {
-                              final t = _btnAnim!.value;
-                              return Transform.translate(offset: Offset(0, -6 * t), child: child);
-                            },
-                            child: Container(
-                              height: 56,
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(colors: [Color(0xFF6D4CFF), Color(0xFF6DD8FF)]),
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: [BoxShadow(color: const Color(0xFF6D4CFF).withOpacity(0.18), blurRadius: 18, offset: const Offset(0, 8))],
-                              ),
-                              alignment: Alignment.center,
-                              child: const Text('Save', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 1,
-                        child: SizedBox(
-                          height: 56,
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: Colors.grey.shade300),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              backgroundColor: Colors.white,
-                            ),
-                            child: const Text('Cancel', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        height: 56,
-                        width: 98,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            setState(() {
-                              nameC.clear();
-                              emailC.clear();
-                              phoneC.clear();
-                              passC.clear();
-                              selectedRoles.clear();
-                              isActive = true;
-                              emailHasError = false;
-                              emailErrorText = null;
-                            });
-                          },
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: Colors.grey.shade300),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            backgroundColor: Colors.white,
-                          ),
-                          child: const Text('Reset', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 24),
-                  ]),
+                child: const CircleAvatar(
+                  radius: 54,
+                  backgroundColor: Color(0xFF0F1C2E),
+                  child: Icon(Icons.person_add_rounded, size: 64, color: Colors.cyanAccent),
                 ),
               ),
-            )
-          ],
+              const SizedBox(height: 16),
+              const Text('Create New User', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1.5)),
+
+              const SizedBox(height: 32),
+
+              Expanded(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(32),
+                    gradient: const LinearGradient(colors: [Color(0xFF0F1C2E), Color(0xFF1E2A38)]),
+                    border: Border.all(color: Colors.cyan.withOpacity(0.4), width: 1.5),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black87, offset: const Offset(8, 8), blurRadius: 24),
+                      BoxShadow(color: Colors.cyan.withOpacity(0.3), blurRadius: 40),
+                    ],
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _neonField(label: 'Full Name', controller: nameC, hint: 'Enter full name'),
+                        const SizedBox(height: 20),
+                        _neonField(label: 'Email', controller: emailC, hint: 'user@example.com', keyboardType: TextInputType.emailAddress, hasError: emailHasError, errorText: emailErrorText),
+                        const SizedBox(height: 20),
+                        _neonField(label: 'Phone', controller: phoneC, hint: '+91 98765 43210', keyboardType: TextInputType.phone, prefixIcon: Icons.phone),
+                        const SizedBox(height: 20),
+                        _neonField(label: 'Password', controller: passC, hint: '••••••••', obscureText: true, prefixIcon: Icons.lock_outline),
+
+                        const SizedBox(height: 28),
+                        const Text('Select Roles', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white70)),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: roles.map((r) => _neonChip(r)).toList(),
+                        ),
+
+                        const SizedBox(height: 28),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Active Status', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+                            Transform.scale(
+                              scale: 1.2,
+                              child: Switch(
+                                value: isActive,
+                                activeColor: Colors.cyanAccent,
+                                onChanged: (v) => setState(() => isActive = v),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 40),
+
+                        // Buttons Row
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AnimatedScaleButton(
+                                onTap: _onSave,
+                                child: Container(
+                                  height: 64,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [Color(0xFF00E5FF), Color(0xFF8A2BE2)]),
+                                    borderRadius: BorderRadius.circular(30),
+                                    boxShadow: [
+                                      BoxShadow(color: Colors.cyan.withOpacity(0.7), blurRadius: 30, spreadRadius: 4),
+                                    ],
+                                  ),
+                                  child: const Center(
+                                    child: Text('SAVE USER', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            AnimatedScaleButton(
+                              onTap: () => Navigator.pop(context),
+                              child: Container(
+                                height: 64, width: 64,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white38),
+                                ),
+                                child: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _beautifulField({
+  Widget _neonField({
+    required String label,
     required TextEditingController controller,
     required String hint,
+    IconData? prefixIcon,
     bool obscureText = false,
     bool hasError = false,
     String? errorText,
-    Widget? prefix,
     TextInputType? keyboardType,
-    TextInputAction? textInputAction,
   }) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: hasError ? Colors.red : Colors.grey.shade200),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 6))],
-        ),
-        child: Row(children: [
-          if (prefix != null) ...[Padding(padding: const EdgeInsets.only(left: 12, right: 8), child: prefix)],
-          Expanded(
-            child: TextField(
-              controller: controller,
-              obscureText: obscureText,
-              keyboardType: keyboardType,
-              textInputAction: textInputAction,
-              decoration: InputDecoration(hintText: hint, border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 15, color: Colors.white70, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(colors: [const Color(0xFF1E2A38), const Color(0xFF0F1C2E)]),
+            border: Border.all(color: hasError ? Colors.redAccent : Colors.cyan.withOpacity(0.5), width: 1.5),
+            boxShadow: [
+              BoxShadow(color: Colors.black87, offset: const Offset(4, 4), blurRadius: 12),
+              if (!hasError) BoxShadow(color: Colors.cyan.withOpacity(0.3), blurRadius: 20),
+            ],
+          ),
+          child: TextField(
+            controller: controller,
+            obscureText: obscureText,
+            keyboardType: keyboardType,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: Colors.white38),
+              prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: Colors.cyanAccent) : null,
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
             ),
           ),
-        ]),
-      ),
-      if (hasError && errorText != null)
-        Padding(padding: const EdgeInsets.only(top: 8, left: 8), child: Text(errorText, style: const TextStyle(color: Colors.red, fontSize: 13))),
-    ]);
+        ),
+        if (hasError && errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 8),
+            child: Text(errorText, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+          ),
+      ],
+    );
   }
 
-  Widget _selectableChip(String label) {
+  Widget _neonChip(String label) {
     final selected = selectedRoles.contains(label);
+    final color = _getRoleColor(label);
+
     return GestureDetector(
       onTap: () => setState(() => selected ? selectedRoles.remove(label) : selectedRoles.add(label)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEEF7FF) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: selected ? const Color(0xFF6D4CFF) : Colors.grey.shade200),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 6))],
+          color: selected ? color.withOpacity(0.3) : Colors.white.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? color : Colors.white38, width: 1.5),
+          boxShadow: selected
+              ? [BoxShadow(color: color.withOpacity(0.6), blurRadius: 20)]
+              : [BoxShadow(color: Colors.black87, offset: const Offset(4, 4), blurRadius: 10)],
         ),
-        child: Text(label, style: TextStyle(color: selected ? const Color(0xFF6D4CFF) : Colors.black87, fontWeight: FontWeight.w600)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? color : Colors.white70,
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+          ),
+        ),
       ),
+    );
+  }
+
+  // Fixed for older Dart versions
+  Color _getRoleColor(String role) {
+    switch (role) {
+      case 'Driver':
+        return const Color(0xFF1DE9B6);
+      case 'Manager':
+        return Colors.orangeAccent;
+      case 'HR':
+        return const Color(0xFFA29BFE);
+      case 'Sales':
+        return const Color(0xFFFF5E78);
+      default:
+        return const Color(0xFF00E5FF);
+    }
+  }
+}
+
+// Reusable animated button
+class AnimatedScaleButton extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+  const AnimatedScaleButton({super.key, this.onTap, required this.child});
+
+  @override
+  State<AnimatedScaleButton> createState() => _AnimatedScaleButtonState();
+}
+
+class _AnimatedScaleButtonState extends State<AnimatedScaleButton> {
+  double _scale = 1.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _scale = 0.95),
+      onTapUp: (_) {
+        setState(() => _scale = 1.0);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => setState(() => _scale = 1.0),
+      child: Transform.scale(scale: _scale, child: widget.child),
     );
   }
 }

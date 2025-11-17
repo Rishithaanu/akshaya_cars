@@ -10,7 +10,7 @@ class AppWidgets {
       // keep scaffold background transparent; the outer background container supplies the gradient
       scaffoldBackgroundColor: Colors.transparent,
 
-      // typography
+      // typography (keeps your previous choice)
       textTheme: GoogleFonts.poppinsTextTheme(base.textTheme).apply(bodyColor: Colors.black87),
 
       // app bar
@@ -46,28 +46,63 @@ class AppWidgets {
     );
   }
 
-  // call this in the top-level widget (wrap MaterialApp with this gradient Container if you want)
+  /// Background wrapper that provides the full-screen decorative dark gradient.
+  ///
+  /// Responsive behaviour:
+  /// - On narrow devices (phones) the child fills available width (no gutters).
+  /// - On wide devices (tablets / web) the child is centered with a max width to avoid stretching.
   static Widget backgroundScaffold({required Widget child}) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(colors: [AppColors.bgTop, AppColors.bgBottom], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-      ),
-      child: SafeArea(
-        child: Center(
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 460),
-            margin: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
-            decoration: BoxDecoration(
-              color: AppColors.bgTop,
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.04), offset: const Offset(0, 18), blurRadius: 50),
-                BoxShadow(color: Colors.white.withOpacity(0.6), offset: const Offset(-10, -10), blurRadius: 24),
-              ],
+    return SizedBox.expand(
+      child: Stack(
+        children: [
+          // Decorative full-screen dark gradient (same as your admin screen)
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0B1020),
+                    Color(0xFF1A0B2E),
+                    Color(0xFF0F1C3A),
+                    Color(0xFF0D1B2A),
+                  ],
+                  stops: [0.0, 0.4, 0.7, 1.0],
+                ),
+              ),
             ),
-            child: child,
           ),
-        ),
+
+          // Responsive content placement
+          SafeArea(
+            child: LayoutBuilder(builder: (context, constraints) {
+              // If the available width is large, constrain child to a max width and center it.
+              // If width is small (phones), just use full width so there's no side gutter.
+              const double maxCenteredWidth = 960; // for very large screens you might pick something bigger
+              const double centerThreshold = 700; // when to switch to centered layout
+
+              if (constraints.maxWidth >= centerThreshold) {
+                // Centered + max width for large screens (keeps UI readable)
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxCenteredWidth),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
+                      child: child,
+                    ),
+                  ),
+                );
+              } else {
+                // For phones: fill horizontally (no extra side gutters)
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                  child: child,
+                );
+              }
+            }),
+          ),
+        ],
       ),
     );
   }

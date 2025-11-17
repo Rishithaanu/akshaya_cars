@@ -56,7 +56,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       initialRoute: '/',
       routes: {
-        '/': (context) => SignInScreen(controller: authController),
+        '/': (context) => const SignInScreen(),   // ← No controller needed anymore
         '/home': (context) => const HomeScreen(),
         '/admin': (context) => const AdminDashboardScreen(),
         '/add_user': (context) => const AddUserScreen(),

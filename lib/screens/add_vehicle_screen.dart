@@ -1,5 +1,5 @@
+// lib/screens/add_vehicle_screen.dart
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart'; // optional: if you have colors; otherwise remove import
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
 
@@ -14,7 +14,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   final nameC = TextEditingController();
   final dateC = TextEditingController(text: '05/10/2023');
   final amountC = TextEditingController();
-  final rateC = TextEditingController(text: '');
+  final rateC = TextEditingController();
   final notesC = TextEditingController();
 
   bool isActive = true;
@@ -31,11 +31,9 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
 
   void _onSave() async {
     try {
-      // parse numeric amounts (strip non-digits except dot)
       final purchase = double.tryParse(amountC.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
       final refurb = double.tryParse(rateC.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
 
-      // parse purchase date (expects dd/MM/yyyy)
       DateTime purchaseDate;
       try {
         final parts = dateC.text.split('/');
@@ -47,19 +45,15 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
         purchaseDate = DateTime.now();
       }
 
-      // days elapsed since purchase date (if negative -> 0)
       final now = DateTime.now();
       final days = now.difference(purchaseDate).inDays;
       final effectiveDays = days > 0 ? days.toDouble() : 0.0;
-
-      // monthly interest rate 2.5% => 0.025
       const monthlyRate = 0.025;
 
       final principal = purchase + refurb;
       final interestAmount = principal * monthlyRate * (effectiveDays / 30.0);
       final totalAmount = principal + interestAmount;
 
-      // document to save
       final data = <String, dynamic>{
         'vehicleName': nameC.text,
         'purchaseDate': Timestamp.fromDate(purchaseDate),
@@ -76,11 +70,10 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       final docRef = await firebase.createVehicle(data);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vehicle added successfully!')));
         Navigator.pushReplacementNamed(context, '/vehicles', arguments: {'id': docRef.id});
       }
     } catch (e) {
-      // show full error so you can debug permission issues
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save failed: $e')));
     }
   }
@@ -98,196 +91,161 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final radius = 16.0;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(icon: const Icon(Icons.arrow_back, color: Colors.black87), onPressed: () => Navigator.pop(context)),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.cyanAccent),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(colors: [Colors.cyan, Colors.purpleAccent]).createShader(bounds),
+          child: const Text(
+            'ADD VEHICLE',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 6, fontSize: 21, color: Colors.white),
+          ),
+        ),
       ),
       body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        // gentle vertical gradient similar to design
         decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF8FBFF), Color(0xFFF2F6FB)]),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0B1020), Color(0xFF1A0B2E), Color(0xFF0F1C3A), Color(0xFF0D1B2A)],
+            stops: [0.0, 0.4, 0.7, 1.0],
+          ),
         ),
         child: SafeArea(
-          bottom: false,
           child: Column(
             children: [
-              const SizedBox(height: 26),
-              // title area with soft avatar-ish spacing
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                child: Column(
-                  children: const [
-                    SizedBox(height: 6),
-                    Text('Add Vehicle', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(0xFF0F2540))),
-                    SizedBox(height: 14),
-                  ],
-                ),
-              ),
+              const SizedBox(height: 20),
+              const Icon(Icons.directions_car_rounded, size: 80, color: Colors.cyanAccent),
+              const SizedBox(height: 12),
+              const Text('Add New Vehicle', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1.5)),
 
-              // Card container with rounded top that holds the form
+              const SizedBox(height: 32),
+
               Expanded(
                 child: Container(
-                  width: double.infinity,
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.all(26),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.only(topLeft: Radius.circular(radius), topRight: Radius.circular(radius)),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 18, offset: const Offset(0, -6))],
+                    borderRadius: BorderRadius.circular(32),
+                    gradient: const LinearGradient(colors: [Color(0xFF0F1C2E), Color(0xFF1E2A38)]),
+                    border: Border.all(color: Colors.cyan.withOpacity(0.5), width: 1.8),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black87, offset: const Offset(10, 10), blurRadius: 28),
+                      BoxShadow(color: Colors.cyan.withOpacity(0.35), blurRadius: 45, spreadRadius: 4),
+                    ],
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
                   child: SingleChildScrollView(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      const SizedBox(height: 6),
-
-                      const Text('Vehicle Name', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 8),
-                      _beautifulField(controller: nameC, hint: 'Vehicle Name', prefix: const Icon(Icons.directions_car, color: Color(0xFF2B78F6))),
-
-                      const SizedBox(height: 14),
-                      const Text('Purchase Date', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 8),
-                      _beautifulField(controller: dateC, hint: '05/10/2023', prefix: const Icon(Icons.calendar_today, color: Color(0xFF2B78F6)), readOnly: true, onTap: () async {
-                        // show date picker
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: DateTime.tryParse('2023-10-05') ?? DateTime.now(),
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(DateTime.now().year + 5),
-                        );
-                        if (picked != null) {
-                          dateC.text = "${picked.day.toString().padLeft(2,'0')}/${picked.month.toString().padLeft(2,'0')}/${picked.year}";
-                        }
-                      }),
-
-                      const SizedBox(height: 14),
-                      const Text('Purchase Amount', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 8),
-                      _beautifulField(controller: amountC, hint: 'Purchase Amount', prefix: const Text('₹', style: TextStyle(fontSize: 20, color: Color(0xFF2B78F6))), keyboardType: TextInputType.number),
-
-                      const SizedBox(height: 14),
-                      const Text('Refurbishment Total Amount', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 8),
-                      _beautifulField(
-                        controller: rateC,
-                        hint: 'Refurbishment Amount',
-                        prefix: const Text('₹', style: TextStyle(fontSize: 20, color: Color(0xFF2B78F6))),
-                        keyboardType: TextInputType.number,
-                      ),
-
-                      const SizedBox(height: 14),
-                      const Text('Notes', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 8),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
-                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 6))],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _neonField(label: 'Vehicle Name', controller: nameC, hint: 'e.g. Maruti Swift', prefixIcon: Icons.directions_car_rounded),
+                        const SizedBox(height: 20),
+                        _neonField(
+                          label: 'Purchase Date',
+                          controller: dateC,
+                          hint: 'DD/MM/YYYY',
+                          prefixIcon: Icons.calendar_today_rounded,
+                          readOnly: true,
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: DateTime.now(),
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(DateTime.now().year + 5),
+                              builder: (context, child) => Theme(data: ThemeData.dark().copyWith(colorScheme: const ColorScheme.dark(primary: Colors.cyanAccent)), child: child!),
+                            );
+                            if (picked != null) {
+                              dateC.text = "${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}";
+                            }
+                          },
                         ),
-                        child: TextField(
-                          controller: notesC,
-                          maxLines: 5,
-                          decoration: InputDecoration(
-                            hintText: 'Notes',
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                        const SizedBox(height: 20),
+                        _neonField(label: 'Purchase Amount', controller: amountC, hint: '₹ 5,50,000', prefixText: '₹ ', keyboardType: TextInputType.number),
+                        const SizedBox(height: 20),
+                        _neonField(label: 'Refurbishment Amount', controller: rateC, hint: '₹ 85,000 (optional)', prefixText: '₹ ', keyboardType: TextInputType.number),
+                        const SizedBox(height: 20),
+
+                        const Text('Notes', style: TextStyle(fontSize: 16, color: Colors.white70, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            gradient: const LinearGradient(colors: [Color(0xFF1E2A38), Color(0xFF0F1C2E)]),
+                            border: Border.all(color: Colors.cyan.withOpacity(0.4)),
+                            boxShadow: [BoxShadow(color: Colors.black87, offset: const Offset(4, 4), blurRadius: 12)],
+                          ),
+                          child: TextField(
+                            controller: notesC,
+                            maxLines: 4,
+                            style: const TextStyle(color: Colors.white),
+                            decoration: const InputDecoration(
+                              hintText: 'Any additional notes...',
+                              hintStyle: TextStyle(color: Colors.white38),
+                              border: InputBorder.none,
+                            ),
                           ),
                         ),
-                      ),
 
-                      const SizedBox(height: 16),
-
-                      // Status card (big white rounded card with status inside)
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade100),
-                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 14, offset: const Offset(0, 8))],
-                        ),
-                        child: Row(
+                        const SizedBox(height: 28),
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Status', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                            GestureDetector(
-                              onTap: () => setState(() => isActive = !isActive),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: isActive ? const Color(0xFFEEF7FF) : const Color(0xFFFFF2F2),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: isActive ? const Color(0xFF6D4CFF).withOpacity(0.18) : Colors.red.withOpacity(0.06)),
-                                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 6, offset: const Offset(0, 6))],
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(isActive ? Icons.check_circle : Icons.remove_circle_outline, size: 18, color: isActive ? const Color(0xFF6D4CFF) : const Color(0xFFB84A4A)),
-                                    const SizedBox(width: 8),
-                                    Text(isActive ? 'Active' : 'Inactive', style: TextStyle(color: isActive ? const Color(0xFF6D4CFF) : const Color(0xFFB84A4A), fontWeight: FontWeight.w700)),
-                                  ],
-                                ),
+                            const Text('Vehicle Status', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+                            Transform.scale(
+                              scale: 1.2,
+                              child: Switch(
+                                value: isActive,
+                                activeColor: Colors.cyanAccent,
+                                onChanged: (v) => setState(() => isActive = v),
                               ),
-                            )
+                            ),
                           ],
                         ),
-                      ),
 
-                      const SizedBox(height: 22),
+                        const SizedBox(height: 40),
 
-                      // Buttons row
-                      Row(children: [
-                        Expanded(
-                          flex: 2,
-                          child: ElevatedButton(
-                            onPressed: _onSave,
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              elevation: 0,
-                              // gradient-looking background using a container behind the button
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                            ),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(colors: [Color(0xFF6D4CFF), Color(0xFF6DD8FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: [BoxShadow(color: const Color(0xFF6D4CFF).withOpacity(0.18), blurRadius: 18, offset: const Offset(0, 10))],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AnimatedScaleButton(
+                                onTap: _onSave,
+                                child: Container(
+                                  height: 66,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [Color(0xFF00E5FF), Color(0xFF8A2BE2)]),
+                                    borderRadius: BorderRadius.circular(30),
+                                    boxShadow: [BoxShadow(color: Colors.cyan.withOpacity(0.7), blurRadius: 30, spreadRadius: 5)],
+                                  ),
+                                  child: const Center(
+                                    child: Text('SAVE VEHICLE', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                                  ),
+                                ),
                               ),
+                            ),
+                            const SizedBox(width: 16),
+                            AnimatedScaleButton(
+                              onTap: _onReset,
                               child: Container(
-                                constraints: const BoxConstraints(minHeight: 56),
-                                alignment: Alignment.center,
-                                child: const Text('Save', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                                height: 66, width: 66,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white38),
+                                ),
+                                child: const Icon(Icons.refresh_rounded, color: Colors.white, size: 30),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: SizedBox(
-                            height: 56,
-                            child: OutlinedButton(
-                              onPressed: _onReset,
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                side: BorderSide(color: Colors.grey.shade300),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              ),
-                              child: const Text('Reset', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
-                            ),
-                          ),
-                        ),
-                      ]),
-
-                      const SizedBox(height: 24),
-                    ]),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -298,48 +256,88 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     );
   }
 
-  Widget _beautifulField({
+  Widget _neonField({
+    required String label,
     required TextEditingController controller,
     required String hint,
-    bool obscureText = false,
-    Widget? prefix,
+    IconData? prefixIcon,
+    String? prefixText,
     bool readOnly = false,
     VoidCallback? onTap,
     TextInputType? keyboardType,
   }) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 6))],
-        ),
-        child: InkWell(
-          onTap: readOnly ? onTap : null,
-          borderRadius: BorderRadius.circular(12),
-          child: Row(children: [
-            if (prefix != null) ...[
-              Padding(padding: const EdgeInsets.only(left: 12, right: 12), child: prefix),
-            ],
-            Expanded(
-              child: TextField(
-                controller: controller,
-                obscureText: obscureText,
-                readOnly: readOnly,
-                keyboardType: keyboardType,
-                onTap: readOnly ? onTap : null,
-                decoration: InputDecoration(
-                  hintText: hint,
-                  hintStyle: const TextStyle(color: Color(0xFF9AA7B6)),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 15, color: Colors.white70, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(colors: [Color(0xFF1E2A38), Color(0xFF0F1C2E)]),
+              border: Border.all(color: Colors.cyan.withOpacity(0.5), width: 1.5),
+              boxShadow: [
+                BoxShadow(color: Colors.black87, offset: const Offset(4, 4), blurRadius: 12),
+                BoxShadow(color: Colors.cyan.withOpacity(0.3), blurRadius: 20),
+              ],
             ),
-          ]),
+            child: Row(
+              children: [
+                if (prefixIcon != null) ...[
+                  Icon(prefixIcon, color: Colors.cyanAccent),
+                  const SizedBox(width: 12),
+                ],
+                if (prefixText != null)
+                  Text(prefixText, style: const TextStyle(color: Colors.cyanAccent, fontSize: 18, fontWeight: FontWeight.bold)),
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    readOnly: readOnly,
+                    keyboardType: keyboardType,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: hint,
+                      hintStyle: const TextStyle(color: Colors.white38),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
+  }
+}
+
+// Reusable animated button (same across all your screens)
+class AnimatedScaleButton extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+  const AnimatedScaleButton({super.key, this.onTap, required this.child});
+
+  @override
+  State<AnimatedScaleButton> createState() => _AnimatedScaleButtonState();
+}
+
+class _AnimatedScaleButtonState extends State<AnimatedScaleButton> {
+  double _scale = 1.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _scale = 0.95),
+      onTapUp: (_) {
+        setState(() => _scale = 1.0);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => setState(() => _scale = 1.0),
+      child: Transform.scale(scale: _scale, child: widget.child),
+    );
   }
 }

@@ -1,20 +1,34 @@
 // lib/screens/admin_dashboard_screen.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import 'package:flutter/services.dart';
 import '../core/app_widgets.dart';
 import '../common/custom_button.dart';
 
-/// Admin dashboard — responsive, polished, and overflow-safe.
-/// Uniform stat tiles (equal width/height) and consistent spacing.
-class AdminDashboardScreen extends StatelessWidget {
+class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.black,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final isAdmin = user?.email?.toLowerCase() == 'admin@gmail.com';
-    if (!isAdmin) {
+    if (user?.email?.toLowerCase() != 'admin@gmail.com') {
       Future.microtask(() => Navigator.pushReplacementNamed(context, '/'));
       return const Scaffold(body: SizedBox.shrink());
     }
@@ -22,68 +36,112 @@ class AdminDashboardScreen extends StatelessWidget {
     return AppWidgets.backgroundScaffold(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        extendBody: true,
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
-          title: const Text('Admin Dashboard'),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: Colors.white,
+          flexibleSpace: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.indigo.shade900.withOpacity(0.95),
+                  Colors.black.withOpacity(0.7),
+                ],
+              ),
+            ),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.cyanAccent),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: ShaderMask(
+            shaderCallback: (bounds) => const LinearGradient(
+              colors: [Colors.cyan, Colors.purpleAccent],
+            ).createShader(bounds),
+            child: const Text(
+              'ADMIN PANEL',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 7,
+                fontSize: 21,
+                color: Colors.white,
+              ),
+            ),
+          ),
           actions: [
             IconButton(
-              tooltip: 'Logout',
-              icon: const Icon(Icons.logout),
+              icon: const Icon(Icons.logout_rounded, color: Colors.cyanAccent),
               onPressed: () async {
                 await FirebaseAuth.instance.signOut();
-                Navigator.pushReplacementNamed(context, '/');
+                if (context.mounted) Navigator.pushReplacementNamed(context, '/');
               },
             ),
-            const SizedBox(width: 8),
           ],
         ),
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF0B1020),
+                Color(0xFF1A0B2E),
+                Color(0xFF0F1C3A),
+                Color(0xFF0D1B2A),
+              ],
+              stops: [0.0, 0.4, 0.7, 1.0],
+            ),
+          ),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeroStats(),
+                  const SizedBox(height: 28),
 
-        // Center + ConstrainedBox ensures identical left/right space on wide screens.
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1080),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
-              child: SingleChildScrollView(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  // Top stats card (updated to avoid overflow & center tiles)
-                  const _TopStatsCard(),
-
-                  const SizedBox(height: 18),
-
-                  // Responsive two-column area: on narrow screens it stacks
                   LayoutBuilder(builder: (context, constraints) {
-                    final isWide = constraints.maxWidth >= 760;
+                    final isWide = constraints.maxWidth > 760;
                     return isWide
-                        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(flex: 6, child: _LeftColumn()),
-                      const SizedBox(width: 18),
-                      Expanded(flex: 4, child: _RightColumn()),
-                    ])
-                        : Column(children: [
-                      _LeftColumn(),
-                      const SizedBox(height: 14),
-                      _RightColumn(),
-                    ]);
+                        ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 6, child: _FinancialAndActions()),
+                        const SizedBox(width: 20),
+                        Expanded(flex: 4, child: _RecentActivityCard()),
+                      ],
+                    )
+                        : Column(
+                      children: [
+                        _FinancialAndActions(),
+                        const SizedBox(height: 24),
+                        _RecentActivityCard(),
+                      ],
+                    );
                   }),
 
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 36),
+                  _QuickActionsRow(),
+                  const SizedBox(height: 44),
 
-                  // Action grid (responsive and overflow-safe)
-                  const _ActionGridResponsive(),
-
-                  const SizedBox(height: 22),
-
-                  // Big Next button centered and full width (won't overflow)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 68,
-                    child: CustomButton(
-                      label: 'Next',
-                      onPressed: () => Navigator.pushNamed(context, '/financial'),
+                  Center(
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 78,
+                      child: _PremiumButton(
+                        label: 'OPEN FINANCIAL OVERVIEW',
+                        onPressed: () => Navigator.pushNamed(context, '/financial'),
+                      ),
                     ),
                   ),
-                ]),
+
+                  const SizedBox(height: 40),
+                ],
               ),
             ),
           ),
@@ -91,301 +149,369 @@ class AdminDashboardScreen extends StatelessWidget {
       ),
     );
   }
-}
 
-/// Top stats card — uses Wrap with centered alignment and adaptive tile sizing.
-class _TopStatsCard extends StatelessWidget {
-  const _TopStatsCard();
+  Widget _buildHeroStats() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'VEHICLES OVERVIEW',
+          style: TextStyle(
+            fontSize: 23,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+            letterSpacing: 3.5,
+            shadows: [Shadow(color: Colors.cyanAccent, blurRadius: 18)],
+          ),
+        ),
+        const SizedBox(height: 20),
 
-  @override
-  Widget build(BuildContext context) {
-    // Slightly increased vertical padding to avoid clipping on small screens
-    return Container(
-      decoration: _cardDecoration(radius: 16),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Total number of vehicles',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-
-        // Use LayoutBuilder to measure available width and compute tile size so
-        // tiles never overflow. Wrap is centered for equal left/right spacing.
+        // LayoutBuilder -> compute childAspectRatio from available width
         LayoutBuilder(builder: (context, constraints) {
-          final available = constraints.maxWidth;
-          const spacing = 12.0;
+          // available width inside the column (after padding)
+          final double totalWidth = constraints.maxWidth;
+          // number of columns
+          const int columns = 2;
+          // spacing from your GridView settings
+          const double spacing = 20;
+          // horizontal padding inside each card (sum of left+right)
+          const double cardInnerPadding = 32; // matches AnimatedContainer padding in _PremiumStat
+          // compute single tile width
+          final double tileWidth = (totalWidth - (columns - 1) * spacing) / columns;
+          // desired visual height for a tile (tweak this for look)
+          final double desiredTileHeight = 120.0;
+          // computed ratio
+          final double aspect = tileWidth / desiredTileHeight;
 
-          // Decide how many columns to show. Lower threshold so typical phones get 2 columns.
-          // Minimum tile width we want is 120; for two columns we require:
-          // 2 * minWidth + spacing <= available -> available >= 252
-          final columns = available >= 252 ? 2 : 1;
-
-          // compute tile width so columns fit within available width
-          final tileWidth = (available - (spacing * (columns - 1))) / columns;
-          // clamp to a sensible range (keeps uniform look)
-          final clampedTileWidth = tileWidth.clamp(120.0, 180.0);
-
-          // tile height ratio (kept slightly rectangular)
-          final tileHeight = clampedTileWidth * 0.78;
-
-          return Wrap(
-            alignment: WrapAlignment.center, // centers tiles horizontally
-            spacing: spacing,
-            runSpacing: spacing,
-            children: [
-              _StatTile(label: 'Purchased', value: '150', width: clampedTileWidth, height: tileHeight),
-              _StatTile(label: 'In Refurbishment', value: '12', width: clampedTileWidth, height: tileHeight),
-              _StatTile(label: 'Available for Sale', value: '95', width: clampedTileWidth, height: tileHeight),
-              _StatTile(label: 'Sold', value: '210', width: clampedTileWidth, height: tileHeight),
+          return GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: columns,
+            mainAxisSpacing: spacing,
+            crossAxisSpacing: spacing,
+            childAspectRatio: aspect.clamp(0.9, 2.4), // keep within sane bounds
+            children: const [
+              _PremiumStat('PURCHASED', '150', Color(0xFF00E5FF)),
+              _PremiumStat('REFURB', '12', Color(0xFFFF5E78)),
+              _PremiumStat('AVAILABLE', '95', Color(0xFF1DE9B6)),
+              _PremiumStat('SOLD', '210', Color(0xFFA29BFE)),
             ],
           );
         }),
-      ]),
+      ],
     );
   }
+
 }
 
-/// Single stat tile with explicit width/height to ensure uniformity.
-class _StatTile extends StatelessWidget {
+// ======================== FIXED _PremiumStat (ONLY CHANGE) ========================
+class _PremiumStat extends StatelessWidget {
   final String label;
   final String value;
-  final double width;
-  final double height;
-
-  const _StatTile({required this.label, required this.value, required this.width, required this.height});
+  final Color accent;
+  const _PremiumStat(this.label, this.value, this.accent);
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.primary.withOpacity(0.06)),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF0F1C2E).withOpacity(0.95),
+            const Color(0xFF1E2A38).withOpacity(0.98),
+          ],
         ),
-        child: Column(
+        border: Border.all(color: accent.withOpacity(0.5), width: 1.8),
+        boxShadow: [
+          BoxShadow(color: Colors.black87, offset: const Offset(8, 8), blurRadius: 24),
+          BoxShadow(color: accent.withOpacity(0.3), offset: const Offset(-5, -5), blurRadius: 18),
+          BoxShadow(color: accent.withOpacity(0.18), blurRadius: 38, spreadRadius: 4),
+        ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Colors.white70,
+              letterSpacing: 2.8,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // --- Robust replacement: fill available vertical space and scale the value ---
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ShaderMask(
+                  shaderCallback: (bounds) => LinearGradient(
+                    colors: [accent, accent.withOpacity(0.7)],
+                  ).createShader(bounds),
+                  child: Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 42,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+// ========================================================================
+
+// Everything below is 100% unchanged (kept exactly as you had it)
+class _FinancialAndActions extends StatelessWidget {
+  const _FinancialAndActions({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(26),
+          decoration: _glassBox(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('FINANCIAL SUMMARY',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1.5)),
+              const SizedBox(height: 24),
+              _financeItem('Total Investments', '₹ 3,250,000', Colors.white70),
+              _financeItem('Total Revenue', '₹ 4,100,000', Colors.cyanAccent),
+              _financeItem('Net Profit', '₹ 935,200', Colors.greenAccent),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        _actionButton('USER MANAGEMENT', Icons.person_rounded, () => Navigator.pushNamed(context, '/users')),
+        const SizedBox(height: 16),
+        _actionButton('VEHICLE MANAGEMENT', Icons.directions_car_rounded, () => Navigator.pushNamed(context, '/vehicles')),
+        const SizedBox(height: 16),
+        _actionButton('FINANCIAL OVERVIEW', Icons.pie_chart_rounded, () => Navigator.pushNamed(context, '/financial')),
+      ],
+    );
+  }
+
+  Widget _financeItem(String label, String value, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 15.5, color: Colors.white60, fontWeight: FontWeight.w600)),
+        Text(value,
+            style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: color, shadows: [Shadow(color: color.withOpacity(0.6), blurRadius: 14)])),
+      ],
+    ),
+  );
+}
+
+Widget _actionButton(String text, IconData icon, VoidCallback onTap) => AnimatedScaleButton(
+  onTap: onTap,
+  child: Container(
+    height: 72,
+    margin: const EdgeInsets.symmetric(vertical: 4),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(30),
+      gradient: const LinearGradient(colors: [Color(0xFF0A1D37), Color(0xFF1E3A5F)]),
+      border: Border.all(color: Colors.cyan.withOpacity(0.5), width: 1.5),
+      boxShadow: [
+        BoxShadow(color: Colors.black87, offset: const Offset(6, 6), blurRadius: 18),
+        BoxShadow(color: Colors.cyan.withOpacity(0.3), blurRadius: 28, spreadRadius: 2),
+      ],
+    ),
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(30),
+        onTap: onTap,
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Colors.black87)),
-            const SizedBox(height: 8),
-            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            Icon(icon, color: Colors.cyanAccent, size: 30),
+            const SizedBox(width: 14),
+            Text(text, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1)),
           ],
         ),
       ),
-    );
-  }
-}
+    ),
+  ),
+);
 
-/// Left column containing Financial summary + quick action buttons
-class _LeftColumn extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        decoration: _cardDecoration(radius: 14),
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Financial Summary',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          LayoutBuilder(builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 420;
-            return isNarrow
-                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _financialLine('Total Investments', '₹ 3,250 000'),
-              const SizedBox(height: 12),
-              _financialLine('Total Sarecreus', '₹ 4,100 000'),
-              const SizedBox(height: 12),
-              _financialLine('Profit / Loss', '₹ 935,200'),
-            ])
-                : Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _financialLine('Total Investments', '₹ 3,250 000'),
-                  const SizedBox(height: 10),
-                  _financialLine('Total Sarecreus', '₹ 4,100 000'),
-                  const SizedBox(height: 10),
-                  _financialLine('Profit / Loss', '₹ 935,200'),
-                ]),
-              ),
-              const SizedBox(width: 14),
-              Container(width: 1, height: 120, color: Colors.grey.withOpacity(0.08)),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-                  Text('Recent Activity', style: TextStyle(fontWeight: FontWeight.w700)),
-                  SizedBox(height: 8),
-                  Text('09:15    Vehicle purchase approved', style: TextStyle(height: 1.4)),
-                  SizedBox(height: 6),
-                  Text('13:22    Refurbishment phase completed', style: TextStyle(height: 1.4)),
-                  SizedBox(height: 6),
-                  Text('07:13    Vehicle invoice ID 53273', style: TextStyle(height: 1.4)),
-                ]),
-              ),
-            ]);
-          })
-        ]),
-      ),
-      const SizedBox(height: 14),
+class _RecentActivityCard extends StatelessWidget {
+  const _RecentActivityCard({super.key});
 
-      // Primary action buttons — stacked, full width and identical size
-      _PrimaryActionsGroup(),
-    ]);
-  }
-
-  Widget _financialLine(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: const TextStyle(fontSize: 13)),
-    const SizedBox(height: 6),
-    Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-  ]);
-}
-
-/// Group of uniform primary action buttons (ensures identical width & height)
-class _PrimaryActionsGroup extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    // Buttons are full-width and share the same height & style
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _uniformPrimaryButton(context, 'User management', icon: Icons.person, onTap: () => Navigator.pushNamed(context, '/users')),
-      const SizedBox(height: 12),
-      _uniformPrimaryButton(context, 'Vehicle management', icon: Icons.directions_car, onTap: () => Navigator.pushNamed(context, '/vehicles')),
-      const SizedBox(height: 12),
-      _uniformPrimaryButton(context, 'Financial Overview', icon: Icons.pie_chart, onTap: () => Navigator.pushNamed(context, '/financial')),
-    ]);
-  }
-
-  Widget _uniformPrimaryButton(BuildContext context, String label, {IconData? icon, required VoidCallback onTap}) {
-    return SizedBox(
-      height: 58,
-      child: ElevatedButton(
-        onPressed: onTap,
-        style: ElevatedButton.styleFrom(
-          elevation: 8,
-          shadowColor: const Color(0xFF3A64FF).withOpacity(0.18),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          backgroundColor: Colors.transparent,
-        ),
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF5BB0FF), Color(0xFF3A64FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: [BoxShadow(color: const Color(0xFF3A64FF).withOpacity(0.06), offset: const Offset(0, 10), blurRadius: 22)],
-          ),
-          child: Container(
-            alignment: Alignment.center,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[Icon(icon, color: Colors.white), const SizedBox(width: 12)],
-              Flexible(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700))),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Right column (Recent Activity large card)
-class _RightColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: _cardDecoration(radius: 14),
-      padding: const EdgeInsets.all(14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Recent Activity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-        const SizedBox(height: 12),
-        _activityRow('09:15', 'Vehicle purchase approved', '09:15'),
-        const SizedBox(height: 8),
-        _activityRow('13:22', 'Refurbishment phase completed', '13:22'),
-        const SizedBox(height: 8),
-        _activityRow('07:13', 'Vehicle invoice ID 53273', '07:15'),
-        const SizedBox(height: 8),
-        _activityRow('13:15', 'Vehicle purchase approved', '18:15'),
-        const SizedBox(height: 8),
-        _activityRow('18:45', 'Approval, approval', ''),
-      ]),
+      padding: const EdgeInsets.all(26),
+      decoration: _glassBox(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(children: [
+            Icon(Icons.history_rounded, color: Colors.cyanAccent, size: 30),
+            SizedBox(width: 12),
+            Text('RECENT ACTIVITY', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1)),
+          ]),
+          const SizedBox(height: 24),
+          _activityRow('09:15', 'Vehicle purchase approved', Colors.greenAccent),
+          _activityRow('13:22', 'Refurbishment completed', Colors.orangeAccent),
+          _activityRow('07:13', 'Invoice #53273 generated', Colors.cyanAccent),
+          _activityRow('18:45', 'New admin user added', Colors.purpleAccent),
+        ],
+      ),
     );
   }
 
-  Widget _activityRow(String left, String text, String right) {
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 62, child: Text(left, style: const TextStyle(color: Colors.black54))),
-      Expanded(child: Text(text, style: const TextStyle(color: Colors.black87))),
-      SizedBox(width: 60, child: Text(right, textAlign: TextAlign.right, style: const TextStyle(color: Colors.black54))),
-    ]);
-  }
+  Widget _activityRow(String time, String text, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      children: [
+        Text(time, style: const TextStyle(color: Colors.white54, fontSize: 13.5, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 16),
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500))),
+      ],
+    ),
+  );
 }
 
-/// Responsive action grid widget — avoids overflow by measuring space and switching layout
-class _ActionGridResponsive extends StatelessWidget {
-  const _ActionGridResponsive({super.key});
+class _QuickActionsRow extends StatelessWidget {
+  const _QuickActionsRow({super.key});
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      const gap = 12.0;
-      const minButtonWidth = 160.0;
-      final available = constraints.maxWidth;
-      final twoColumns = available >= (minButtonWidth * 2 + gap);
-
-      if (twoColumns) {
-        final btnWidth = (available - gap) / 2;
-        return Row(
-          children: [
-            SizedBox(width: btnWidth, child: _roundedSoftButton('Notifications & Alerts', icon: Icons.notifications, onTap: () {})),
-            const SizedBox(width: gap),
-            SizedBox(width: btnWidth, child: _roundedSoftButton('System Updates', icon: Icons.system_update_alt, onTap: () {})),
-          ],
-        );
-      } else {
-        return Column(
-          children: [
-            _roundedSoftButton('Notifications & Alerts', icon: Icons.notifications, onTap: () {}),
-            const SizedBox(height: gap),
-            _roundedSoftButton('System Updates', icon: Icons.system_update_alt, onTap: () {}),
-          ],
-        );
-      }
+      final isWide = constraints.maxWidth > 600;
+      return isWide
+          ? Row(children: [
+        Expanded(child: _quickTile('NOTIFICATIONS', Icons.notifications_active_rounded)),
+        const SizedBox(width: 20),
+        Expanded(child: _quickTile('SYSTEM STATUS', Icons.bar_chart_rounded)),
+      ])
+          : Column(children: [
+        _quickTile('NOTIFICATIONS', Icons.notifications_active_rounded),
+        const SizedBox(height: 20),
+        _quickTile('SYSTEM STATUS', Icons.bar_chart_rounded),
+      ]);
     });
   }
-}
 
-Widget _roundedSoftButton(String label, {IconData? icon, required VoidCallback onTap}) {
-  return GestureDetector(
-    onTap: onTap,
+  Widget _quickTile(String text, IconData icon) => AnimatedScaleButton(
     child: Container(
-      height: 56,
+      height: 100,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(30),
+        gradient: const LinearGradient(begin: Alignment.topLeft, colors: [Color(0xFF0F1C2E), Color(0xFF1A2A44)]),
+        border: Border.all(color: Colors.cyan.withOpacity(0.4), width: 1.5),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.035), offset: const Offset(0, 10), blurRadius: 28),
-          BoxShadow(color: Colors.white.withOpacity(0.9), offset: const Offset(-8, -8), blurRadius: 20),
+          BoxShadow(color: Colors.black.withOpacity(0.8), offset: const Offset(8, 8), blurRadius: 20),
+          BoxShadow(color: Colors.cyan.withOpacity(0.2), blurRadius: 40, spreadRadius: 3),
         ],
-        border: Border.all(color: Colors.grey.withOpacity(0.06)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (icon != null) ...[
-          Icon(icon, color: AppColors.primary),
-          const SizedBox(width: 10),
-        ],
-        Flexible(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87))),
+        Icon(icon, color: Colors.cyanAccent, size: 36),
+        const SizedBox(width: 16),
+        Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.5)),
       ]),
     ),
   );
 }
 
-BoxDecoration _cardDecoration({double radius = 12}) {
+class _PremiumButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+  const _PremiumButton({required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScaleButton(
+      onTap: onPressed,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(38),
+          gradient: const LinearGradient(colors: [Color(0xFF00E5FF), Color(0xFF8A2BE2)]),
+          boxShadow: [
+            BoxShadow(color: Colors.cyan.withOpacity(0.6), blurRadius: 40, spreadRadius: 5),
+            BoxShadow(color: Colors.purple.withOpacity(0.5), offset: const Offset(0, 10), blurRadius: 30),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(38),
+            onTap: onPressed,
+            child: Center(
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+BoxDecoration _glassBox() {
   return BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(radius),
+    borderRadius: BorderRadius.circular(30),
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Colors.white.withOpacity(0.1), Colors.white.withOpacity(0.04)],
+    ),
+    border: Border.all(color: Colors.white.withOpacity(0.22), width: 1.6),
     boxShadow: [
-      BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, 18), blurRadius: 36),
-      BoxShadow(color: Colors.white.withOpacity(0.95), offset: const Offset(-8, -8), blurRadius: 24),
+      BoxShadow(color: Colors.black87, offset: const Offset(10, 10), blurRadius: 28),
+      BoxShadow(color: Colors.cyan.withOpacity(0.22), blurRadius: 45, spreadRadius: 4),
     ],
   );
+}
+
+class AnimatedScaleButton extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  const AnimatedScaleButton({super.key, required this.child, this.onTap});
+
+  @override
+  State<AnimatedScaleButton> createState() => _AnimatedScaleButtonState();
+}
+
+class _AnimatedScaleButtonState extends State<AnimatedScaleButton> {
+  double _scale = 1.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _scale = 0.96),
+      onTapUp: (_) {
+        setState(() => _scale = 1.0);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => setState(() => _scale = 1.0),
+      child: Transform.scale(scale: _scale, child: widget.child),
+    );
+  }
 }
