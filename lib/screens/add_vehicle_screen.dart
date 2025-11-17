@@ -1,6 +1,7 @@
-// lib/screens/add_vehicle_screen.dart
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart'; // optional: if you have colors; otherwise remove import
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/firebase_service.dart';
 
 class AddVehicleScreen extends StatefulWidget {
   const AddVehicleScreen({super.key});
@@ -13,7 +14,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   final nameC = TextEditingController();
   final dateC = TextEditingController(text: '05/10/2023');
   final amountC = TextEditingController();
-  final rateC = TextEditingController(text: '7.25%');
+  final rateC = TextEditingController(text: '');
   final notesC = TextEditingController();
 
   bool isActive = true;
@@ -28,9 +29,60 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     super.dispose();
   }
 
-  void _onSave() {
-    // TODO: wire Firestore save logic here
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved (demo)')));
+  void _onSave() async {
+    try {
+      // parse numeric amounts (strip non-digits except dot)
+      final purchase = double.tryParse(amountC.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
+      final refurb = double.tryParse(rateC.text.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
+
+      // parse purchase date (expects dd/MM/yyyy)
+      DateTime purchaseDate;
+      try {
+        final parts = dateC.text.split('/');
+        final d = int.parse(parts[0]);
+        final m = int.parse(parts[1]);
+        final y = int.parse(parts[2]);
+        purchaseDate = DateTime(y, m, d);
+      } catch (_) {
+        purchaseDate = DateTime.now();
+      }
+
+      // days elapsed since purchase date (if negative -> 0)
+      final now = DateTime.now();
+      final days = now.difference(purchaseDate).inDays;
+      final effectiveDays = days > 0 ? days.toDouble() : 0.0;
+
+      // monthly interest rate 2.5% => 0.025
+      const monthlyRate = 0.025;
+
+      final principal = purchase + refurb;
+      final interestAmount = principal * monthlyRate * (effectiveDays / 30.0);
+      final totalAmount = principal + interestAmount;
+
+      // document to save
+      final data = <String, dynamic>{
+        'vehicleName': nameC.text,
+        'purchaseDate': Timestamp.fromDate(purchaseDate),
+        'purchaseAmount': purchase,
+        'refurbishmentAmount': refurb,
+        'interestAmount': interestAmount,
+        'totalAmount': totalAmount,
+        'notes': notesC.text,
+        'isActive': isActive,
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+
+      final firebase = FirebaseService();
+      final docRef = await firebase.createVehicle(data);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved.')));
+        Navigator.pushReplacementNamed(context, '/vehicles', arguments: {'id': docRef.id});
+      }
+    } catch (e) {
+      // show full error so you can debug permission issues
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save failed: $e')));
+    }
   }
 
   void _onReset() {
@@ -38,7 +90,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       nameC.clear();
       dateC.text = '05/10/2023';
       amountC.clear();
-      rateC.text = '7.25%';
+      rateC.text = '';
       notesC.clear();
       isActive = true;
     });
@@ -119,9 +171,14 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                       _beautifulField(controller: amountC, hint: 'Purchase Amount', prefix: const Text('₹', style: TextStyle(fontSize: 20, color: Color(0xFF2B78F6))), keyboardType: TextInputType.number),
 
                       const SizedBox(height: 14),
-                      const Text('Interest Rate', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      const Text('Refurbishment Total Amount', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                       const SizedBox(height: 8),
-                      _beautifulField(controller: rateC, hint: '7.25%', prefix: const Text('%', style: TextStyle(fontSize: 20, color: Color(0xFF2B78F6))), keyboardType: TextInputType.text),
+                      _beautifulField(
+                        controller: rateC,
+                        hint: 'Refurbishment Amount',
+                        prefix: const Text('₹', style: TextStyle(fontSize: 20, color: Color(0xFF2B78F6))),
+                        keyboardType: TextInputType.number,
+                      ),
 
                       const SizedBox(height: 14),
                       const Text('Notes', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),

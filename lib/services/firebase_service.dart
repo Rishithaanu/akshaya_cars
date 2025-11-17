@@ -26,6 +26,17 @@ class FirebaseService {
   Future<DocumentSnapshot> getUserDocSnapshot(String uid) =>
       users().doc(uid).get();
 
+  /// Vehicles collection helpers (ADDED)
+  CollectionReference<Map<String, dynamic>> vehicles() => _fire.collection('vehicles');
+
+  Future<DocumentReference<Map<String, dynamic>>> createVehicle(Map<String, dynamic> data) {
+    return vehicles().add(data);
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>> getVehicle(String id) {
+    return vehicles().doc(id).get();
+  }
+
   /// Returns normalized user data as a Map (or null).
   ///
   /// This is defensive: Firestore platform adapters sometimes return

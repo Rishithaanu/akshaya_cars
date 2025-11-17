@@ -1,19 +1,47 @@
 // lib/screens/financial_screen.dart
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/app_colors.dart';
+import '../services/firebase_service.dart';
 
-class FinancialScreen extends StatelessWidget {
+class FinancialScreen extends StatefulWidget {
   const FinancialScreen({super.key});
+
+  @override
+  State<FinancialScreen> createState() => _FinancialScreenState();
+}
+
+class _FinancialScreenState extends State<FinancialScreen> {
+  // controller for the horizontal table scrollbar + scroller
+  late final ScrollController _hScrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    _hScrollController = ScrollController();
+  }
+
+  @override
+  void dispose() {
+    _hScrollController.dispose();
+    super.dispose();
+  }
+
+  // helper to format currency simple
+  String _fmt(double v) {
+    // keep two decimals; you can change formatting to locale if needed
+    return v.toStringAsFixed(2);
+  }
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final screenWidth = media.size.width;
-    // smaller min width so it fits phones but still allows horizontal scroll if needed
     final tableMinWidth = screenWidth < 720 ? 720.0 : screenWidth - 80;
 
+    final firebase = FirebaseService();
+
     return Scaffold(
-      // match the soft background used in your design so emulator bezel doesn't show black
       backgroundColor: const Color(0xFFF6FBFF),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -33,7 +61,7 @@ class FinancialScreen extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 8),
 
-            // Large rounded gradient card for current interest
+            // Current interest rate card (static label, editable action placeholder)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
@@ -61,7 +89,7 @@ class FinancialScreen extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            // Interest Calculation Overview Card
+            // Interest Calculation Overview - dynamic from Firestore
             Container(
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), offset: const Offset(0, 12), blurRadius: 30)]),
               clipBehavior: Clip.hardEdge,
@@ -72,46 +100,110 @@ class FinancialScreen extends StatelessWidget {
                   child: const Text('Interest Calculation Overview', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
 
-                // Table with horizontal scroll and visible scrollbar
+                // Table area: use StreamBuilder to read vehicles
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  child: Scrollbar(
-                    thumbVisibility: true,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Container(
-                        constraints: BoxConstraints(minWidth: tableMinWidth),
-                        child: Table(
-                          columnWidths: const {
-                            0: FixedColumnWidth(140),
-                            1: FixedColumnWidth(180),
-                            2: FixedColumnWidth(140),
-                            3: FixedColumnWidth(140),
-                            4: FixedColumnWidth(140),
-                            5: FixedColumnWidth(160),
-                          },
-                          border: TableBorder(horizontalInside: BorderSide(color: Colors.grey.shade200, width: 1)),
-                          children: [
-                            TableRow(children: const [
-                              Padding(padding: EdgeInsets.all(10), child: Text('Vehicle', style: TextStyle(fontWeight: FontWeight.w700))),
-                              Padding(padding: EdgeInsets.all(10), child: Text('Name', style: TextStyle(fontWeight: FontWeight.w700))),
-                              Padding(padding: EdgeInsets.all(10), child: Text('Purchase Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                              Padding(padding: EdgeInsets.all(10), child: Text('Refurb. Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                              Padding(padding: EdgeInsets.all(10), child: Text('Interest Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                              Padding(padding: EdgeInsets.all(10), child: Text('Total Amount', style: TextStyle(fontWeight: FontWeight.w700))),
-                            ]),
-                            TableRow(children: [
-                              const Padding(padding: EdgeInsets.all(10), child: Text('Vekucle A')),
-                              const Padding(padding: EdgeInsets.all(10), child: Text('1,00,000 Rs')),
-                              const Padding(padding: EdgeInsets.all(10), child: Text('20,000 Rs')),
-                              const Padding(padding: EdgeInsets.all(10), child: Text('5,000 Rs')),
-                              const Padding(padding: EdgeInsets.all(10), child: Text('₹27,040')),
-                              const Padding(padding: EdgeInsets.all(10), child: Text('₹877,040')),
-                            ]),
-                          ],
+                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: firebase.vehicles().orderBy('createdAt', descending: true).snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Text('Error loading vehicles: ${snapshot.error}'),
+                        );
+                      }
+
+                      if (!snapshot.hasData) {
+                        return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+                      }
+
+                      final docs = snapshot.data!.docs;
+
+                      if (docs.isEmpty) {
+                        return const Padding(
+                          padding: EdgeInsets.all(16.0),
+                          child: Text('No vehicles found. Add a vehicle to see calculations.'),
+                        );
+                      }
+
+                      // Build table rows dynamically
+                      final rows = <TableRow>[];
+
+                      // header row
+                      rows.add(const TableRow(children: [
+                        Padding(padding: EdgeInsets.all(10), child: Text('Vehicle', style: TextStyle(fontWeight: FontWeight.w700))),
+                        Padding(padding: EdgeInsets.all(10), child: Text('Name', style: TextStyle(fontWeight: FontWeight.w700))),
+                        Padding(padding: EdgeInsets.all(10), child: Text('Purchase Amount', style: TextStyle(fontWeight: FontWeight.w700))),
+                        Padding(padding: EdgeInsets.all(10), child: Text('Refurb. Amount', style: TextStyle(fontWeight: FontWeight.w700))),
+                        Padding(padding: EdgeInsets.all(10), child: Text('Interest Amount', style: TextStyle(fontWeight: FontWeight.w700))),
+                        Padding(padding: EdgeInsets.all(10), child: Text('Total Amount', style: TextStyle(fontWeight: FontWeight.w700))),
+                      ]));
+
+                      // iterate documents
+                      for (final doc in docs) {
+                        final data = doc.data();
+
+                        final name = (data['vehicleName'] ?? '') as String;
+                        final purchaseRaw = data['purchaseAmount'];
+                        final refurbRaw = data['refurbishmentAmount'];
+                        final purchaseAmount = (purchaseRaw is num) ? purchaseRaw.toDouble() : double.tryParse('$purchaseRaw') ?? 0.0;
+                        final refurbAmount = (refurbRaw is num) ? refurbRaw.toDouble() : double.tryParse('$refurbRaw') ?? 0.0;
+
+                        DateTime purchaseDate;
+                        final purchaseTs = data['purchaseDate'];
+                        if (purchaseTs is Timestamp) {
+                          purchaseDate = purchaseTs.toDate();
+                        } else if (purchaseTs is DateTime) {
+                          purchaseDate = purchaseTs;
+                        } else {
+                          purchaseDate = DateTime.now();
+                        }
+
+                        // days elapsed since purchase
+                        final now = DateTime.now();
+                        final days = now.difference(purchaseDate).inDays;
+                        final effectiveDays = days > 0 ? days.toDouble() : 0.0;
+
+                        // monthly interest rate 2.5% -> 0.025
+                        const monthlyRate = 0.025;
+                        final principal = purchaseAmount + refurbAmount;
+                        final interestAmount = principal * monthlyRate * (effectiveDays / 30.0);
+                        final totalAmount = principal + interestAmount;
+
+                        rows.add(TableRow(children: [
+                          Padding(padding: const EdgeInsets.all(10), child: Text(name.isNotEmpty ? name : '(no name)')),
+                          Padding(padding: const EdgeInsets.all(10), child: Text(name.isNotEmpty ? name : '(no name)')), // you can replace second column with other label if needed
+                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(purchaseAmount)}')),
+                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(refurbAmount)}')),
+                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(interestAmount)}')),
+                          Padding(padding: const EdgeInsets.all(10), child: Text('₹${_fmt(totalAmount)}')),
+                        ]));
+                      }
+
+                      return Scrollbar(
+                        controller: _hScrollController, // fixes the thumbVisibility assertion
+                        thumbVisibility: true,
+                        child: SingleChildScrollView(
+                          controller: _hScrollController,
+                          scrollDirection: Axis.horizontal,
+                          child: Container(
+                            constraints: BoxConstraints(minWidth: tableMinWidth),
+                            child: Table(
+                              columnWidths: const {
+                                0: FixedColumnWidth(140),
+                                1: FixedColumnWidth(180),
+                                2: FixedColumnWidth(140),
+                                3: FixedColumnWidth(140),
+                                4: FixedColumnWidth(140),
+                                5: FixedColumnWidth(160),
+                              },
+                              border: TableBorder(horizontalInside: BorderSide(color: Colors.grey.shade200, width: 1)),
+                              children: rows,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
               ]),
@@ -119,7 +211,7 @@ class FinancialScreen extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            // Payments card
+            // Payments card (unchanged)
             Container(
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), offset: const Offset(0, 12), blurRadius: 30)]),
               clipBehavior: Clip.hardEdge,
@@ -147,7 +239,6 @@ class FinancialScreen extends StatelessWidget {
 
             const SizedBox(height: 22),
 
-            // action row + big Next button
             Row(children: [
               Expanded(
                 child: ElevatedButton.icon(
