@@ -97,53 +97,66 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           child: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeroStats(),
-                  const SizedBox(height: 28),
+            child: LayoutBuilder(builder: (context, outerConstraints) {
+              // compute adaptive horizontal padding — slightly larger on big screens
+              final double horizontalPadding = outerConstraints.maxWidth > 720 ? 36 : 20;
 
-                  LayoutBuilder(builder: (context, constraints) {
-                    final isWide = constraints.maxWidth > 760;
-                    return isWide
-                        ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 6, child: _FinancialAndActions()),
-                        const SizedBox(width: 20),
-                        Expanded(flex: 4, child: _RecentActivityCard()),
-                      ],
-                    )
-                        : Column(
-                      children: [
-                        _FinancialAndActions(),
-                        const SizedBox(height: 24),
-                        _RecentActivityCard(),
-                      ],
-                    );
-                  }),
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(horizontalPadding, 16, horizontalPadding, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeroStats(),
+                    const SizedBox(height: 28),
+                    LayoutBuilder(builder: (context, constraints) {
+                      final isWide = constraints.maxWidth > 760;
+                      return isWide
+                          ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 6, child: _FinancialAndActions()),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 4, child: _RecentActivityCard()),
+                        ],
+                      )
+                          : Column(
+                        children: [
+                          _FinancialAndActions(),
+                          const SizedBox(height: 24),
+                          _RecentActivityCard(),
+                        ],
+                      );
+                    }),
+                    const SizedBox(height: 36),
+                    _QuickActionsRow(),
+                    const SizedBox(height: 44),
+                    // use relative height that's safe across devices
+                    // centered row with responsive button width
+                    LayoutBuilder(builder: (context, constraints) {
+                      // choose a sensible max width for the button so it doesn't stretch too wide on tablets
+                      final double maxButtonWidth = 520;
+                      final double buttonWidth = constraints.maxWidth > maxButtonWidth ? maxButtonWidth : constraints.maxWidth;
 
-                  const SizedBox(height: 36),
-                  _QuickActionsRow(),
-                  const SizedBox(height: 44),
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: buttonWidth,
+                            height: 78,
+                            child: _PremiumButton(
+                              label: 'OPEN FINANCIAL OVERVIEW',
+                              onPressed: () => Navigator.pushNamed(context, '/financial'),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
 
-                  Center(
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 78,
-                      child: _PremiumButton(
-                        label: 'OPEN FINANCIAL OVERVIEW',
-                        onPressed: () => Navigator.pushNamed(context, '/financial'),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
+                    const SizedBox(height: 40),
+                  ],
+                ),
+              );
+            }),
           ),
         ),
       ),
@@ -166,6 +179,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         const SizedBox(height: 20),
 
+        // responsive grid: aspect calculated from available width
         // LayoutBuilder -> compute childAspectRatio from available width
         LayoutBuilder(builder: (context, constraints) {
           // available width inside the column (after padding)
@@ -201,10 +215,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ],
     );
   }
-
 }
 
-// ======================== FIXED _PremiumStat (ONLY CHANGE) ========================
+// ======================== _PremiumStat (ROBUST) ========================
 class _PremiumStat extends StatelessWidget {
   final String label;
   final String value;
@@ -213,6 +226,9 @@ class _PremiumStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ensure the tile is never too small when text scale is large
+    final double textScale = MediaQuery.textScaleFactorOf(context).clamp(1.0, 1.2);
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 700),
       curve: Curves.easeOutCubic,
@@ -235,13 +251,13 @@ class _PremiumStat extends StatelessWidget {
         ],
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          // Label — allow it to wrap if necessary
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: 13 * textScale,
               color: Colors.white70,
               letterSpacing: 2.8,
               fontWeight: FontWeight.w700,
@@ -249,7 +265,7 @@ class _PremiumStat extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // --- Robust replacement: fill available vertical space and scale the value ---
+          // Value — scale to available space and avoid overflow
           Expanded(
             child: Center(
               child: FittedBox(
@@ -260,8 +276,8 @@ class _PremiumStat extends StatelessWidget {
                   ).createShader(bounds),
                   child: Text(
                     value,
-                    style: const TextStyle(
-                      fontSize: 42,
+                    style: TextStyle(
+                      fontSize: 42 * (1 / textScale), // compensate for scaled label
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
                     ),
@@ -277,7 +293,8 @@ class _PremiumStat extends StatelessWidget {
 }
 // ========================================================================
 
-// Everything below is 100% unchanged (kept exactly as you had it)
+// Everything below unchanged but small robustness fixes to avoid overflow in rows
+
 class _FinancialAndActions extends StatelessWidget {
   const _FinancialAndActions({super.key});
 
@@ -314,11 +331,21 @@ class _FinancialAndActions extends StatelessWidget {
   Widget _financeItem(String label, String value, Color color) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 15.5, color: Colors.white60, fontWeight: FontWeight.w600)),
-        Text(value,
-            style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: color, shadows: [Shadow(color: color.withOpacity(0.6), blurRadius: 14)])),
+        Flexible(
+          flex: 2,
+          child: Text(label, style: const TextStyle(fontSize: 15.5, color: Colors.white60, fontWeight: FontWeight.w600)),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          flex: 3,
+          child: FittedBox(
+            alignment: Alignment.centerRight,
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: color, shadows: [Shadow(color: color.withOpacity(0.6), blurRadius: 14)])),
+          ),
+        ),
       ],
     ),
   );
@@ -348,7 +375,10 @@ Widget _actionButton(String text, IconData icon, VoidCallback onTap) => Animated
           children: [
             Icon(icon, color: Colors.cyanAccent, size: 30),
             const SizedBox(width: 14),
-            Text(text, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1)),
+            Flexible(
+                child: Text(text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1))),
           ],
         ),
       ),
