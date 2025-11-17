@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "562772180026",
+    "project_id": "akshayacars-9470c",
+    "storage_bucket": "akshayacars-9470c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:562772180026:android:1484029cbf56945916c903",
+        "android_client_info": {
+          "package_name": "com.example.akshaya_cars"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBNfTPNjEnw8Hlb60hhMcHiKkxPm-z6Spk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
